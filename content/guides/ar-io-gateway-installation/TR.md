@@ -6,455 +6,234 @@ slug: ar-io-gateway-kurulumu
 
 # AR.IO Gateway Kurulumu
 
-Bu rehber, Ubuntu sunucu üzerinde Docker, özel domain, SSL ve Nginx kullanarak bir AR.IO Gateway kurulumunu anlatır.
+Bu rehber Ubuntu sunucuda Docker, özel alan adı, wildcard DNS, SSL ve Nginx ile üretime uygun AR.IO Gateway kurulumunu anlatır.
 
-AR.IO protokol katmanı Solana'ya taşındı. Gateway hâlâ Arweave verilerini sunar ve indeksler, ancak operator ve observer kimlikleri artık Solana adreslerini kullanır.
+AR.IO, protokol yürütme katmanını AO'dan Solana'ya taşıdı. Gateway hâlâ Arweave verilerini indeksler ve sunar; kayıt, staking, gözlem ve ödül işlemleri artık Solana kullanır.
 
-Bu rehber gateway altyapısını çalışır hale getirmeye odaklanır. Gateway'i AR.IO ağına kaydetmek ve ARIO stake etmek ayrı işlemlerdir.
+> Bu topluluk rehberi güncel resmî AR.IO belgelerine dayanır. Üretimde kullanmadan önce resmî belgeleri ve sürüm notlarını kontrol edin.
 
-## Sistem Gereksinimleri
+## Neler Değişti?
 
-### Minimum
+- Operatör ve observer kimlikleri Solana Ed25519 adresleridir.
+- Protokol durumu AO Compute Unit yerine Solana'dan okunur.
+- Gözlemler Solana işlemleri olarak gönderilir.
+- Observer işlem ücretleri için SOL tutmalı ve tek bir gateway'e özgü olmalıdır.
+- Mainnet minimum operatör stake miktarı 20.000 ARIO'dur.
 
-- 4 CPU çekirdeği
-- 4 GB RAM
-- 500 GB depolama
-- SSD önerilir
-- Stabil 50 Mbps internet bağlantısı
+## Gereksinimler
 
-### Önerilen
+Minimum: 4 CPU çekirdeği, 4 GB RAM, 500 GB SSD ve kararlı 50 Mbps internet.
 
-- 12 CPU çekirdeği
-- 32 GB RAM
-- 2 TB SSD
-- Stabil 1 Gbps internet bağlantısı
+Önerilen: 12 CPU çekirdeği, 32 GB RAM, 2 TB SSD ve kararlı 1 Gbps internet.
 
-Uzun süre çalışacak production gateway için SSD ve yeterli boş disk alanı kullanılması önemlidir.
+Yeni sürümlerde Index Sharing varsayılan olarak etkindir. Varsayılan disk bütçesi için en az 64 GiB boş alan bırakın. Eş bağlantıları için TCP/UDP 6881 önerilir ancak zorunlu değildir.
 
-## Sunucuyu Güncelleme
+## Ubuntu'yu Hazırlayın
 
 ```bash
 sudo apt update -y && sudo apt upgrade -y
-```
-
-## Gerekli Paketleri Kurma
-
-```bash
-sudo apt install -y curl openssh-server git certbot nginx sqlite3 build-essential
-```
-
-SSH servisini etkinleştirin:
-
-```bash
-sudo systemctl enable ssh
-```
-
-## Firewall Ayarları
-
-SSH, HTTP ve HTTPS portlarına izin verin:
-
-```bash
-sudo ufw allow 22
-sudo ufw allow 80
-sudo ufw allow 443
+sudo apt install -y curl openssh-server git certbot nginx sqlite3 build-essential jq dnsutils
+sudo systemctl enable --now ssh
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
 sudo ufw enable
 ```
 
-Kontrol edin:
+İsteğe bağlı Index Sharing portları:
 
 ```bash
-sudo ufw status
+sudo ufw allow 6881/tcp
+sudo ufw allow 6881/udp
 ```
 
-UFW'yi etkinleştirirken SSH bağlantınızı engellemediğinizden emin olun.
-
 ## Docker Kurulumu
-
-Docker'ın resmi repository'sini ekleyin:
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y ca-certificates curl
-
 sudo install -m 0755 -d /etc/apt/keyrings
-
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
-  -o /etc/apt/keyrings/docker.asc
-
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
-
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
-  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 sudo apt-get update
-```
-
-Docker Engine ve Docker Compose'u kurun:
-
-```bash
-sudo apt-get install -y \
-  docker-ce \
-  docker-ce-cli \
-  containerd.io \
-  docker-buildx-plugin \
-  docker-compose-plugin
-```
-
-Kurulumu kontrol edin:
-
-```bash
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 docker --version
 docker compose version
 ```
 
-## Node.js Kurulumu
-
-NVM'yi kurun:
+## Node.js ve Yarn Kurulumu
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
-```
-
-Shell'i yeniden yükleyin:
-
-```bash
 source ~/.bashrc
-```
-
-Güncel resmi AR.IO kurulum dokümanında kullanılan Node.js sürümünü kurun:
-
-```bash
-nvm install 20.11.1
-nvm use 20.11.1
+nvm install 20.19.6
+nvm use 20.19.6
 npm install -g yarn@1.22.22
 ```
 
-Sürümleri kontrol edin:
+## Solana Kimliğini Oluşturun
+
+Resmî Anza Solana CLI aracını kurup keypair oluşturun:
 
 ```bash
-node -v
-npm -v
-yarn -v
+sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+solana-keygen new --outfile ~/operator-keypair.json
+solana-keygen pubkey ~/operator-keypair.json
 ```
 
-## AR.IO Node Repository'sini Klonlama
+Önerilen basit tek anahtarlı yapıda ekrana yazdırılan açık adresi hem operatör hem observer için kullanın. Observer adresi başka gateway tarafından kullanılmamalıdır. Adrese SOL gönderin; resmî belgeler birkaç aylık işlem için yaklaşık 0,5 SOL bütçe önerir. Keypair, özel anahtar ve seed kelimelerini paylaşmayın.
 
-Gateway'i tutacağınız dizine geçin:
+### Mevcut Gateway Cüzdanlarını Geri Yükleyin
+
+Kayıtlı gateway’i yeniden kuruyorsanız yeni anahtar oluşturma adımını atlayın. Önce node deposunu klonlayın ve komutları depo kökünde çalıştırın. Kayıtlı Solana operatör ve observer adreslerini aynen geri yükleyin. Gateway hâlâ eski AO kimliğini kullanıyorsa aşağıdaki resmî geçiş rehberini izleyin.
+
+JSON yedeğiniz varsa `mkdir -p wallets` ve `install -m 600 /yedek/yolu/operator-keypair.json wallets/operator-keypair.json` komutlarıyla geri yükleyin. Ayrı observer adresi kullandıysanız onun JSON dosyasını da `wallets/observer-keypair.json` olarak geri yükleyin. Bu komutları yeni klonladığınız depoda çalıştırın.
+
+Elinizde yalnızca Base58 biçiminde dışa aktarılmış özel anahtar varsa aşağıdaki Bash fonksiyonu anahtarı ekrana yansıtmadan alır, anahtar çiftini doğrular, mevcut dosyanın üzerine yazmaz ve yalnızca açık adresi gösterir.
+
+```bash
+import_gateway_key() (
+  set -o pipefail
+  umask 077
+  mkdir -p wallets
+  read -r -s -p "Base58 özel anahtar: " key || exit 1
+  printf '\n' >&2
+  printf '%s\n' "$key" | node --input-type=module -e '
+    import bs58 from "bs58";
+    import { Keypair } from "@solana/web3.js";
+    import { readFileSync, writeFileSync } from "node:fs";
+    try {
+      const bytes = bs58.decode(readFileSync(0, "utf8").trim());
+      const wallet = Keypair.fromSecretKey(bytes);
+      writeFileSync(process.argv[1], JSON.stringify(Array.from(bytes)),
+        { flag: "wx", mode: 0o600 });
+      console.log(wallet.publicKey.toBase58());
+    } catch {
+      console.error("İçe aktarma başarısız. Anahtar geçersiz veya hedef dosya yazılamıyor ya da zaten mevcut.");
+      process.exitCode = 1;
+    }
+  ' "$1"
+)
+npm install --no-save --package-lock=false @solana/web3.js@1 bs58@6
+import_gateway_key wallets/operator-keypair.json
+```
+
+Ayrı observer için `import_gateway_key wallets/observer-keypair.json` komutunu kendi özel anahtarıyla çalıştırın. Kayıtlı iki adres aynıysa iki rol de operatör dosyasını kullanabilir. Rapor yükleme için ayrı imzacı tanımladıysanız onu da geri yükleyin.
+
+Compose’u başlatmadan önce `solana-keygen pubkey wallets/operator-keypair.json` çıktısını ve ayrı observer varsa `solana-keygen pubkey wallets/observer-keypair.json` çıktısını kayıtlı adreslerle karşılaştırın. `AR_IO_WALLET` ve `OBSERVER_WALLET` için bu adresleri kullanın, `OBSERVER_KEYPAIR_PATH` için ilgili `/app/wallets/` dosyasını belirtin. Aşağıdaki klonlama ve kopyalama adımlarından tamamladıklarınızı atlayın. Mevcut kaydınızı portalda eski operatör adresiyle kontrol edebilirsiniz.
+
+## Node'u Kurun ve Yapılandırın
 
 ```bash
 cd ~
-```
-
-Resmi repository'yi klonlayın:
-
-```bash
 git clone -b main https://github.com/ar-io/ar-io-node
-```
-
-Dizine girin:
-
-```bash
 cd ar-io-node
-```
-
-Gateway veritabanları node verileriyle birlikte tutulur. Ayrı bir SSD veya disk kullanacaksanız gateway büyük bir index oluşturmaya başlamadan önce depolama konumunu planlayın.
-
-## Solana Cüzdanlarını Hazırlama
-
-Güncel AR.IO protokolü Solana kimliklerini kullanır.
-
-Bir operator ve observer adresine ihtiyacınız vardır.
-
-Operator:
-
-```text
-AR_IO_WALLET
-```
-
-ile tanımlanır.
-
-Observer:
-
-```text
-OBSERVER_WALLET
-```
-
-ile tanımlanır.
-
-Observer adresi gateway için benzersiz olmalıdır.
-
-Basit bir kurulumda aynı Solana keypair birden fazla gateway rolünde kullanılabilir. Daha güçlü anahtar ayrımı isteyen operatorler observer için ayrı bir keypair kullanabilir.
-
-Private key veya keypair JSON dosyalarını hiçbir zaman paylaşmayın.
-
-## Environment Dosyasını Oluşturma
-
-AR.IO node dizininde:
-
-```bash
+cp ~/operator-keypair.json wallets/operator-keypair.json
+chmod 600 wallets/operator-keypair.json
 nano .env
 ```
 
-Temel yapılandırma:
+Örnek değerlerin tamamını değiştirin:
 
 ```env
 GRAPHQL_HOST=turbo-gateway.com
 GRAPHQL_PORT=443
 START_HEIGHT=1000000
-
 RUN_OBSERVER=true
+ARNS_ROOT_HOST=gateway.example.com
 
-ARNS_ROOT_HOST=YOUR_DOMAIN
+AR_IO_WALLET=SOLANA_ACIK_ADRESINIZ
+OBSERVER_WALLET=SOLANA_ACIK_ADRESINIZ
+SOLANA_RPC_URL=OZEL_SOLANA_RPC_ADRESINIZ
 
-AR_IO_WALLET=YOUR_SOLANA_OPERATOR_PUBLIC_KEY
-OBSERVER_WALLET=YOUR_SOLANA_OBSERVER_PUBLIC_KEY
-
-OBSERVER_PRIVATE_KEY=YOUR_OBSERVER_BASE58_PRIVATE_KEY
-SOLANA_UPLOAD_PRIVATE_KEY=YOUR_OBSERVER_BASE58_PRIVATE_KEY
+SOLANA_KEYPAIR_PATH=/app/wallets/operator-keypair.json
+SOLANA_UPLOAD_KEYPAIR_PATH=/app/wallets/operator-keypair.json
+ENABLE_EPOCH_CRANKING=false
 ```
 
-Aşağıdaki alanları kendi bilgilerinizle değiştirin:
+- Üretimde özel Solana RPC kullanın; herkese açık uç nokta hız sınırlamalıdır.
+- Yollar container içindedir ve `/app/wallets/` ile başlamalıdır.
+- Güncel Docker sürümleri resmî AR.IO mainnet program kimliklerini varsayılan olarak içerir.
+- Epoch cranking'i yalnızca operatörün bu işlem ücretlerini ödemesini bilinçli olarak istiyorsanız açın.
+- Aynı rol için hem keypair yolu hem satır içi özel anahtar tanımlamayın.
 
-```text
-YOUR_DOMAIN
-YOUR_SOLANA_OPERATOR_PUBLIC_KEY
-YOUR_SOLANA_OBSERVER_PUBLIC_KEY
-YOUR_OBSERVER_BASE58_PRIVATE_KEY
-```
-
-Gerçek değerleri yazarken `< >` işaretlerini kullanmayın.
-
-### Keypair Dosyası Kullanmak
-
-Inline private key yerine JSON keypair kullanmak istiyorsanız gerekli dosyayı gateway'in `wallets` dizinine yerleştirin.
-
-Ardından:
+JSON yerine Phantom biçiminde base58 özel anahtar kullanacaksanız keypair yolu değişkenlerini kaldırıp şunları kullanın:
 
 ```env
-OBSERVER_PRIVATE_KEY=
-SOLANA_UPLOAD_PRIVATE_KEY=
+SOLANA_PRIVATE_KEY=BASE58_OZEL_ANAHTARINIZ
+OBSERVER_PRIVATE_KEY=BASE58_OZEL_ANAHTARINIZ
+SOLANA_UPLOAD_PRIVATE_KEY=BASE58_OZEL_ANAHTARINIZ
 ```
 
-satırlarını kullanmayın ve bunun yerine:
+`.env` ve `wallets/` dizinlerini koruyun; Git'e eklemeyin.
 
-```env
-OBSERVER_KEYPAIR_PATH=/app/wallets/YOUR_OBSERVER_KEYPAIR.json
-SOLANA_UPLOAD_KEYPAIR_PATH=/app/wallets/YOUR_OBSERVER_KEYPAIR.json
-```
+## İsteğe Bağlı Index Sharing Başlangıcı
 
-kullanın.
-
-Aynı rol için hem inline private key hem de keypair path tanımlamayın.
-
-## Cüzdan Dosyalarını Koruma
-
-Private key içeren dosyalar dışarıdan erişilebilir olmamalıdır.
-
-Örneğin:
+Release 85+, zincirin güncel ucunu izlerken geçmiş L1 indeks bantlarını indirebilir. `START_HEIGHT` satırını kaldırın, güvendiğiniz yayıncıyı seçin ve ilk normal başlangıçtan önce çalıştırın:
 
 ```bash
-chmod 600 wallets/*.json
+./tools/index-swarm-setup --subscribe YAYINCI_CUZDAN_ADRESI --l1
 ```
 
-Aşağıdaki dosya ve bilgileri public Git repository'ye göndermeyin:
+Önce resmî Index Sharing belgesini okuyun. İlk başlangıçtan önce `--restart` eklemeyin.
+
+## DNS ve Başlatma
+
+İki kaydı da sunucuya yönlendirin:
 
 ```text
-.env
-wallets/
-private key
-seed phrase
+gateway.example.com   -> SUNUCU_IP
+*.gateway.example.com -> SUNUCU_IP
 ```
-
-## DNS Ayarları
-
-Gateway için bir domaine ihtiyacınız vardır.
-
-Örnek gateway domaini:
-
-```text
-gateway.example.com
-```
-
-Gateway domainini sunucunun IP adresine yönlendiren A kaydı oluşturun:
-
-```text
-gateway.example.com -> SERVER_IP
-```
-
-AR.IO, ArNS isimlerinin çözümlenebilmesi için wildcard subdomain desteğine de ihtiyaç duyar.
-
-Ayrıca:
-
-```text
-*.gateway.example.com -> SERVER_IP
-```
-
-kaydı oluşturun.
-
-Sonuçta:
-
-```text
-gateway.example.com
-*.gateway.example.com
-```
-
-aynı gateway sunucusuna yönlenmelidir.
-
-DNS yayılımının tamamlanmasını bekleyin.
-
-Ana domaini kontrol edin:
-
-```bash
-dig +short gateway.example.com
-```
-
-Wildcard kaydını kontrol edin:
-
-```bash
-dig +short test.gateway.example.com
-```
-
-Her ikisi de sunucunuzun IP adresini döndürmelidir.
-
-## Gateway'i Başlatma
-
-AR.IO node dizininde:
 
 ```bash
 sudo docker compose up -d
-```
-
-Container'ları kontrol edin:
-
-```bash
 sudo docker compose ps
-```
-
-Core loglarını takip edin:
-
-```bash
-sudo docker compose logs core -f -n 100
-```
-
-Core ve observer loglarını birlikte takip edin:
-
-```bash
 sudo docker compose logs core observer -f -n 100
 ```
 
-Log ekranından çıkmak için:
-
-```text
-Ctrl+C
-```
-
-kullanın. Bu işlem container'ları durdurmaz.
-
-## Lokal Gateway Kontrolü
-
-Servislerin durumunu kontrol edin:
+## SSL ve Nginx
 
 ```bash
-sudo docker compose ps
+sudo certbot certonly --manual --preferred-challenges dns -d gateway.example.com -d '*.gateway.example.com'
 ```
 
-Core loglarını inceleyebilirsiniz:
+Manuel DNS sertifikaları otomatik yenilenmez. Üretimde API tabanlı DNS eklentisi tercih edin.
+
+Certbot durakladığında DNS panelinizde istediği TXT kaydını oluşturun. `gateway.example.com` için tam kayıt adı `_acme-challenge.gateway.example.com` olur. Panel `example.com` kısmını otomatik ekliyorsa `_acme-challenge.gateway` yazın. Değer olarak Certbot’un gösterdiği kodu aynen girin. Aynı çalıştırmada istenen önceki değerleri doğrulama tamamlanana kadar tutun.
 
 ```bash
-sudo docker compose logs core -n 100
+dig +short TXT _acme-challenge.gateway.example.com
 ```
 
-`ARNS_ROOT_HOST` tanımlandığında localhost üzerinden yapılan bazı testler, yapılandırılmış public hostname üzerinden yapılan isteklerle aynı şekilde davranmayabilir. Bu nedenle son doğrulama domain üzerinden yapılmalıdır.
-
-## SSL Sertifikası Alma
-
-AR.IO gateway'in hem ana domain hem de wildcard ArNS subdomainleri için HTTPS desteğine ihtiyacı vardır.
-
-Örneğin:
-
-```text
-gateway.example.com
-*.gateway.example.com
-```
-
-için DNS challenge kullanarak wildcard sertifika alın:
+Beklenen değer göründüğünde Certbot ekranında Enter’a basın. Nginx ayarında Certbot’un gösterdiği sertifika ve özel anahtar yollarını kullanın. Ayrı bir yapılandırma dosyası açın, aşağıdaki örneği yapıştırın ve alan adlarıyla sertifika yollarını değiştirin:
 
 ```bash
-sudo certbot certonly \
-  --manual \
-  --preferred-challenges dns \
-  -d gateway.example.com \
-  -d '*.gateway.example.com'
+sudo nano /etc/nginx/conf.d/ar-io-gateway.conf
 ```
-
-Certbot sizden bir DNS TXT kaydı oluşturmanızı isteyecektir.
-
-DNS sağlayıcınızda istenen TXT kaydını oluşturun ve devam etmeden önce kaydın internette görünmesini bekleyin.
-
-Kontrol:
-
-```bash
-dig TXT _acme-challenge.gateway.example.com
-```
-
-Beklenen TXT değeri görünmeden Certbot işlemine devam etmeyin.
-
-### Wildcard Sertifika Yenileme
-
-Manual DNS yöntemiyle alınan wildcard sertifikalar genellikle otomatik olarak yenilenemez.
-
-Production gateway için DNS sağlayıcınızın API'sini kullanan desteklenen bir Certbot DNS plugin veya başka bir ACME otomasyonu tercih edilmelidir.
-
-Sertifikaları kontrol edin:
-
-```bash
-sudo certbot certificates
-```
-
-Gateway sertifikasının süresinin dolmasına izin vermeyin.
-
-## Nginx Yapılandırması
-
-Nginx yapılandırmasını açın:
-
-```bash
-sudo nano /etc/nginx/sites-available/default
-```
-
-Aşağıdakine benzer bir yapılandırma kullanın:
 
 ```nginx
 server {
     listen 80;
     listen [::]:80;
-
     server_name gateway.example.com *.gateway.example.com;
-
-    location / {
-        return 301 https://$host$request_uri;
-    }
+    return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-
     server_name gateway.example.com *.gateway.example.com;
-
     ssl_certificate /etc/letsencrypt/live/gateway.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/gateway.example.com/privkey.pem;
 
     location / {
         proxy_pass http://localhost:3000;
-
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-
         proxy_http_version 1.1;
-
         proxy_set_header X-AR-IO-Origin $http_x_ar_io_origin;
         proxy_set_header X-AR-IO-Origin-Node-Release $http_x_ar_io_origin_node_release;
         proxy_set_header X-AR-IO-Hops $http_x_ar_io_hops;
@@ -462,205 +241,35 @@ server {
 }
 ```
 
-Buradaki:
-
-```text
-gateway.example.com
-```
-
-değerini kendi gateway domaininizle değiştirin.
-
-`X-AR-IO-*` header'ları AR.IO gateway iletişimi açısından önemlidir ve proxy yapılandırmasından çıkarılmamalıdır.
-
-## Nginx Yapılandırmasını Test Etme
-
-Reload işleminden önce mutlaka test edin:
-
 ```bash
-sudo nginx -t
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Sonuç başarılıysa:
-
-```bash
-sudo systemctl reload nginx
-```
-
-Servisi kontrol edin:
-
-```bash
-sudo systemctl status nginx
-```
-
-## HTTPS Kontrolü
-
-Gateway'i kontrol edin:
-
-```bash
-curl -I https://gateway.example.com
-```
-
-Ardından resmi AR.IO test transaction'ını deneyin:
+## Doğrulama
 
 ```bash
 curl https://gateway.example.com/3lyxgbgEvqNSvJrTX2J7CfRychUD5KClFhhVLyTPNCQ
+curl -s https://gateway.example.com/ar-io/info | jq '{release, wallet, programIds}'
+curl -I -H "Host: ardrive.gateway.example.com" https://gateway.example.com/
 ```
 
-Beklenen cevap:
+İlk komut `1984` döndürmelidir. Observer raporları şu adreste bulunmalıdır:
 
 ```text
-1984
+https://gateway.example.com/ar-io/observer/reports/current
 ```
 
-`1984` cevabını alıyorsanız gateway domain üzerinden Arweave verisini başarıyla sunuyor demektir.
+## Ağa Katılma
 
-## Gateway Bilgilerini Kontrol Etme
+Node'u çalıştırmak otomatik kayıt yapmaz. DNS, HTTPS, veri erişimi ve observer çalıştıktan sonra `AR_IO_WALLET` ile aynı operatör adresini kullanarak [gateways.ar.io](https://gateways.ar.io) üzerinden kayıt olun.
 
-AR.IO bilgi endpoint'ini kontrol edin:
+Mainnet kaydı; herkese açık FQDN, benzersiz observer adresi, gateway properties işlem kimliği, en az 20.000 ARIO operatör stake'i ve ücretler için SOL gerektirir.
 
-```bash
-curl -s https://gateway.example.com/ar-io/info | jq
-```
+`docker compose down -v` kullanmayın; indeks ve önbellek verilerini barındıran volume'ları silebilir.
 
-Özellikle wallet ve network bilgilerini kontrol edin.
+## Resmî Kaynaklar
 
-Solana geçişinden sonra gateway'in hedeflediğiniz network için doğru Solana yapılandırmasını göstermesi gerekir.
-
-## Wildcard / ArNS Kontrolü
-
-Bilinen bir ArNS tarzı subdomain ile kontrol yapabilirsiniz:
-
-```bash
-curl -I https://ardrive.gateway.example.com
-```
-
-İstek wildcard DNS kaydı ve wildcard SSL sertifikası üzerinden gateway'e ulaşmalıdır.
-
-Ana domain çalışıyor fakat subdomainler çalışmıyorsa şunları kontrol edin:
-
-- wildcard DNS
-- wildcard SSL sertifikası
-- Nginx `server_name`
-- `ARNS_ROOT_HOST`
-- gateway logları
-
-## Observer Kontrolü
-
-Observer loglarını takip edin:
-
-```bash
-sudo docker compose logs observer -f -n 100
-```
-
-Core ve observer servislerini birlikte takip etmek için:
-
-```bash
-sudo docker compose logs core observer -f -n 100
-```
-
-Observer sorunlarının yaygın nedenleri:
-
-- hatalı Solana wallet yapılandırması
-- eksik private key veya keypair
-- işlem ücretleri için yetersiz SOL
-- upload signer yapılandırması
-- Solana RPC bağlantı problemi
-- yanlış network yapılandırması
-
-## Faydalı Komutlar
-
-Çalışan container'ları kontrol edin:
-
-```bash
-sudo docker compose ps
-```
-
-Gateway'i başlatın:
-
-```bash
-sudo docker compose up -d
-```
-
-Gateway'i durdurun:
-
-```bash
-sudo docker compose down
-```
-
-Gateway'i yeniden başlatın:
-
-```bash
-sudo docker compose restart
-```
-
-Core logları:
-
-```bash
-sudo docker compose logs core -f -n 100
-```
-
-Observer logları:
-
-```bash
-sudo docker compose logs observer -f -n 100
-```
-
-Nginx kontrolü:
-
-```bash
-sudo nginx -t
-sudo systemctl status nginx
-```
-
-Sertifika kontrolü:
-
-```bash
-sudo certbot certificates
-```
-
-Disk kullanımı:
-
-```bash
-df -h
-```
-
-Docker disk kullanımı:
-
-```bash
-sudo docker system df
-```
-
-## Son Kontrol Listesi
-
-Kurulumu tamamlamadan önce şunları doğrulayın:
-
-- Docker container'ları çalışıyor
-- Core servisi sağlıklı
-- Observer çalışıyor
-- Domain doğru sunucuya yönleniyor
-- Wildcard DNS çalışıyor
-- HTTPS çalışıyor
-- Wildcard HTTPS çalışıyor
-- Nginx yapılandırması geçerli
-- AR.IO header'ları proxy üzerinden aktarılıyor
-- Gateway testi `1984` döndürüyor
-- `/ar-io/info` endpoint'i cevap veriyor
-- Solana wallet yapılandırması doğru
-- Observer için gerekli signing yapılandırması mevcut
-- Gerekli protokol işlemleri için cüzdanlarda yeterli SOL bulunuyor
-
-## AR.IO Ağına Katılma
-
-Bir gateway çalıştırmak ile gateway'i AR.IO Gateway Address Registry'ye kaydetmek farklı işlemlerdir.
-
-Production gateway öncelikle şu özelliklerle tamamen çalışır durumda olmalıdır:
-
-- özel domain
-- HTTPS
-- wildcard ArNS çözümleme
-- çalışan gateway istekleri
-- doğru Solana wallet yapılandırması
-
-Network registration işlemi güncel sistemde ARIO operator stake ve Solana işlem ücretleri için SOL gerektirir.
-
-Gateway kurulumunu ve kontrollerini tamamladıktan sonra network registration işlemine geçin.
+- [Kurulum ve Yapılandırma](https://docs.ar.io/build/run-a-gateway/quick-start)
+- [Operatörler için Solana Geçişi](https://docs.ar.io/build/run-a-gateway/manage/solana-migration/)
+- [Ağa Katılma](https://docs.ar.io/build/run-a-gateway/join-the-network)
+- [Resmî ar-io-node deposu](https://github.com/ar-io/ar-io-node)

@@ -6,451 +6,236 @@ slug: ar-io-gateway-installation
 
 # AR.IO Gateway Installation
 
-This guide explains how to install and run an AR.IO Gateway on an Ubuntu server using Docker, a custom domain, SSL and Nginx.
+This guide installs a production AR.IO Gateway on Ubuntu with Docker, a custom domain, wildcard DNS, SSL and Nginx.
 
-AR.IO has migrated its protocol layer to Solana. The gateway still serves and indexes Arweave data, but operator and observer identities now use Solana addresses.
+AR.IO has moved protocol execution from AO to Solana. Gateways still index and serve Arweave data, while registration, staking, observations and rewards now use Solana.
 
-This guide focuses on getting the gateway infrastructure online. Registering the gateway on the AR.IO network and staking ARIO are separate steps.
+> This community guide follows the current official AR.IO documentation. Check the official docs and release notes before production use.
 
-## System Requirements
+## What Changed?
 
-### Minimum
+- Operator and observer identities are Solana Ed25519 addresses.
+- Protocol state is read from Solana instead of AO Compute Units.
+- Observations are submitted as Solana transactions.
+- The observer needs SOL for transaction fees and must be unique to one gateway.
+- The mainnet minimum operator stake is 20,000 ARIO.
 
-- 4 CPU cores
-- 4 GB RAM
-- 500 GB storage
-- SSD recommended
-- Stable 50 Mbps internet connection
+## Requirements
 
-### Recommended
+Minimum: 4 CPU cores, 4 GB RAM, 500 GB SSD and stable 50 Mbps internet.
 
-- 12 CPU cores
-- 32 GB RAM
-- 2 TB SSD
-- Stable 1 Gbps internet connection
+Recommended: 12 CPU cores, 32 GB RAM, 2 TB SSD and stable 1 Gbps internet.
 
-For a long-running production gateway, SSD storage and sufficient free disk space are strongly recommended.
+Recent releases enable Index Sharing by default. Keep at least 64 GiB free for its default disk budget. TCP/UDP port 6881 is recommended for peer connectivity, but is not required.
 
-## Update the Server
+## Prepare Ubuntu
 
 ```bash
 sudo apt update -y && sudo apt upgrade -y
-```
-
-## Install Required Packages
-
-```bash
-sudo apt install -y curl openssh-server git certbot nginx sqlite3 build-essential
-```
-
-Enable SSH:
-
-```bash
-sudo systemctl enable ssh
-```
-
-## Configure the Firewall
-
-Allow SSH, HTTP and HTTPS:
-
-```bash
-sudo ufw allow 22
-sudo ufw allow 80
-sudo ufw allow 443
+sudo apt install -y curl openssh-server git certbot nginx sqlite3 build-essential jq dnsutils
+sudo systemctl enable --now ssh
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
 sudo ufw enable
 ```
 
-Check the firewall:
+Optional Index Sharing ports:
 
 ```bash
-sudo ufw status
+sudo ufw allow 6881/tcp
+sudo ufw allow 6881/udp
 ```
 
-Make sure you do not lock yourself out of the server when enabling UFW.
-
 ## Install Docker
-
-Add Docker's official repository:
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y ca-certificates curl
-
 sudo install -m 0755 -d /etc/apt/keyrings
-
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
-  -o /etc/apt/keyrings/docker.asc
-
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
-
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
-  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 sudo apt-get update
-```
-
-Install Docker Engine and Docker Compose:
-
-```bash
-sudo apt-get install -y \
-  docker-ce \
-  docker-ce-cli \
-  containerd.io \
-  docker-buildx-plugin \
-  docker-compose-plugin
-```
-
-Verify the installation:
-
-```bash
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 docker --version
 docker compose version
 ```
 
-## Install Node.js
-
-Install NVM:
+## Install Node.js and Yarn
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
-```
-
-Reload the shell:
-
-```bash
 source ~/.bashrc
-```
-
-Install the Node.js version currently used by the official AR.IO setup documentation:
-
-```bash
-nvm install 20.11.1
-nvm use 20.11.1
+nvm install 20.19.6
+nvm use 20.19.6
 npm install -g yarn@1.22.22
 ```
 
-Check the versions:
+## Create the Solana Identity
+
+Install the official Anza Solana CLI and create a keypair:
 
 ```bash
-node -v
-npm -v
-yarn -v
+sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+solana-keygen new --outfile ~/operator-keypair.json
+solana-keygen pubkey ~/operator-keypair.json
 ```
 
-## Clone the AR.IO Node Repository
+Use the printed public key for both operator and observer in the recommended simple single-key setup. The observer address must not be used by another gateway. Fund it with SOL; official docs recommend budgeting about 0.5 SOL for several months of activity. Never share the keypair, private key or seed phrase.
 
-Move to the directory where you want to keep the gateway:
+### Restore an Existing Gateway’s Wallets
+
+If you are rebuilding a registered gateway, skip key generation and clone the node repository first. Work from its root. Restore the same registered Solana operator and observer addresses. If the gateway still uses its pre-Solana AO identity, follow the official migration guide linked below.
+
+If you have JSON backups, restore each file with `mkdir -p wallets` and `install -m 600 /path/to/backup/operator-keypair.json wallets/operator-keypair.json`. Restore the observer’s own JSON file as `wallets/observer-keypair.json` if it used a separate address. Use these commands in a fresh checkout.
+
+If you only have a Base58 private-key export, the Bash function below prompts without echoing the secret, validates the keypair, refuses to overwrite an existing file and prints only the public address.
+
+```bash
+import_gateway_key() (
+  set -o pipefail
+  umask 077
+  mkdir -p wallets
+  read -r -s -p "Base58 private key: " key || exit 1
+  printf '\n' >&2
+  printf '%s\n' "$key" | node --input-type=module -e '
+    import bs58 from "bs58";
+    import { Keypair } from "@solana/web3.js";
+    import { readFileSync, writeFileSync } from "node:fs";
+    try {
+      const bytes = bs58.decode(readFileSync(0, "utf8").trim());
+      const wallet = Keypair.fromSecretKey(bytes);
+      writeFileSync(process.argv[1], JSON.stringify(Array.from(bytes)),
+        { flag: "wx", mode: 0o600 });
+      console.log(wallet.publicKey.toBase58());
+    } catch {
+      console.error("Import failed: invalid key or output file unavailable/already exists.");
+      process.exitCode = 1;
+    }
+  ' "$1"
+)
+npm install --no-save --package-lock=false @solana/web3.js@1 bs58@6
+import_gateway_key wallets/operator-keypair.json
+```
+
+For a separate observer, run `import_gateway_key wallets/observer-keypair.json` with its own secret. If both registered addresses are identical, reference the operator file for both roles. Keep your existing report-upload signer if it was configured separately.
+
+Before starting Compose, compare `solana-keygen pubkey wallets/operator-keypair.json` and, for a separate observer, `solana-keygen pubkey wallets/observer-keypair.json` with the registered addresses. Set `AR_IO_WALLET` and `OBSERVER_WALLET` to those addresses, and set `OBSERVER_KEYPAIR_PATH` to the matching `/app/wallets/` file. Skip the clone and copy commands below that you already completed. An existing registration can be checked in the portal using the original operator address.
+
+## Install and Configure the Node
 
 ```bash
 cd ~
-```
-
-Clone the official repository:
-
-```bash
 git clone -b main https://github.com/ar-io/ar-io-node
-```
-
-Enter the directory:
-
-```bash
 cd ar-io-node
-```
-
-The gateway databases are stored with the node data. If you intend to use a separate SSD or storage volume, plan the storage location before allowing the gateway to build a large index.
-
-## Prepare the Solana Wallets
-
-The current AR.IO protocol uses Solana identities.
-
-You need an operator address and an observer address.
-
-The operator is identified by:
-
-```text
-AR_IO_WALLET
-```
-
-The observer is identified by:
-
-```text
-OBSERVER_WALLET
-```
-
-The observer address must be unique to the gateway.
-
-A simple deployment may use the same Solana keypair for multiple gateway roles, while operators who want stronger key separation can use a dedicated observer keypair.
-
-Never publish private keys or keypair JSON files.
-
-## Create the Environment File
-
-From the AR.IO node directory:
-
-```bash
+cp ~/operator-keypair.json wallets/operator-keypair.json
+chmod 600 wallets/operator-keypair.json
 nano .env
 ```
 
-A basic configuration looks like this:
+Add the following and replace all placeholders:
 
 ```env
 GRAPHQL_HOST=turbo-gateway.com
 GRAPHQL_PORT=443
 START_HEIGHT=1000000
-
 RUN_OBSERVER=true
+ARNS_ROOT_HOST=gateway.example.com
 
-ARNS_ROOT_HOST=YOUR_DOMAIN
+AR_IO_WALLET=YOUR_SOLANA_PUBLIC_KEY
+OBSERVER_WALLET=YOUR_SOLANA_PUBLIC_KEY
+SOLANA_RPC_URL=YOUR_DEDICATED_SOLANA_RPC_URL
 
-AR_IO_WALLET=YOUR_SOLANA_OPERATOR_PUBLIC_KEY
-OBSERVER_WALLET=YOUR_SOLANA_OBSERVER_PUBLIC_KEY
-
-OBSERVER_PRIVATE_KEY=YOUR_OBSERVER_BASE58_PRIVATE_KEY
-SOLANA_UPLOAD_PRIVATE_KEY=YOUR_OBSERVER_BASE58_PRIVATE_KEY
+SOLANA_KEYPAIR_PATH=/app/wallets/operator-keypair.json
+SOLANA_UPLOAD_KEYPAIR_PATH=/app/wallets/operator-keypair.json
+ENABLE_EPOCH_CRANKING=false
 ```
 
-Replace:
+- Use a dedicated Solana RPC in production; the public endpoint is rate-limited.
+- Paths are inside the container and must start with `/app/wallets/`.
+- Current Docker releases already default to the canonical AR.IO mainnet program IDs.
+- Enable epoch cranking only if you intentionally want the operator to pay those transaction fees.
+- Never configure both a keypair path and an inline private key for the same role.
 
-```text
-YOUR_DOMAIN
-YOUR_SOLANA_OPERATOR_PUBLIC_KEY
-YOUR_SOLANA_OBSERVER_PUBLIC_KEY
-YOUR_OBSERVER_BASE58_PRIVATE_KEY
-```
-
-with your own values.
-
-Do not include angle brackets around the final values.
-
-### Using Keypair Files Instead
-
-If you prefer JSON keypair files instead of inline private keys, place the required keypair in the gateway's `wallets` directory.
-
-Then remove:
+For a Phantom-style base58 secret instead of a JSON file, remove the keypair path variables and use:
 
 ```env
-OBSERVER_PRIVATE_KEY=
-SOLANA_UPLOAD_PRIVATE_KEY=
+SOLANA_PRIVATE_KEY=YOUR_BASE58_PRIVATE_KEY
+OBSERVER_PRIVATE_KEY=YOUR_BASE58_PRIVATE_KEY
+SOLANA_UPLOAD_PRIVATE_KEY=YOUR_BASE58_PRIVATE_KEY
 ```
 
-and configure:
+Protect `.env` and `wallets/`; never commit them to Git.
 
-```env
-OBSERVER_KEYPAIR_PATH=/app/wallets/YOUR_OBSERVER_KEYPAIR.json
-SOLANA_UPLOAD_KEYPAIR_PATH=/app/wallets/YOUR_OBSERVER_KEYPAIR.json
-```
+## Optional Index Sharing Bootstrap
 
-Do not configure both the inline private key and keypair path for the same role.
-
-## Protect Wallet Files
-
-Private key material should never be publicly accessible.
-
-For example:
+Release 85+ can follow the chain tip and download historical L1 index bands. Remove `START_HEIGHT`, choose a trusted publisher, and run this before the first normal start:
 
 ```bash
-chmod 600 wallets/*.json
+./tools/index-swarm-setup --subscribe PUBLISHER_WALLET --l1
 ```
 
-Do not commit:
+Read the official Index Sharing documentation first. Do not add `--restart` before the gateway's initial start.
+
+## DNS and Start
+
+Point both records to the server:
 
 ```text
-.env
-wallets/
-private keys
-seed phrases
-```
-
-to a public Git repository.
-
-## Configure DNS
-
-Your gateway needs a domain.
-
-Assume the gateway domain is:
-
-```text
-gateway.example.com
-```
-
-Create an A record pointing the gateway domain to your server:
-
-```text
-gateway.example.com -> SERVER_IP
-```
-
-AR.IO also requires wildcard subdomain resolution for ArNS names.
-
-Create:
-
-```text
+gateway.example.com   -> SERVER_IP
 *.gateway.example.com -> SERVER_IP
 ```
 
-You should therefore have both:
-
-```text
-gateway.example.com
-*.gateway.example.com
-```
-
-pointing to the gateway server.
-
-Wait for DNS propagation before continuing.
-
-Check the main record:
-
-```bash
-dig +short gateway.example.com
-```
-
-Check a wildcard subdomain:
-
-```bash
-dig +short test.gateway.example.com
-```
-
-Both should resolve to your server.
-
-## Start the Gateway
-
-From the AR.IO node directory:
+Then start the gateway:
 
 ```bash
 sudo docker compose up -d
-```
-
-Check the containers:
-
-```bash
 sudo docker compose ps
-```
-
-Follow the core logs:
-
-```bash
-sudo docker compose logs core -f -n 100
-```
-
-Follow the core and observer logs together:
-
-```bash
 sudo docker compose logs core observer -f -n 100
 ```
 
-Use:
-
-```text
-Ctrl+C
-```
-
-to leave the log view. This does not stop the containers.
-
-## Check the Local Gateway
-
-Check whether the gateway is listening:
+## SSL and Nginx
 
 ```bash
-sudo docker compose ps
+sudo certbot certonly --manual --preferred-challenges dns -d gateway.example.com -d '*.gateway.example.com'
 ```
 
-You can also inspect the logs:
+Manual DNS certificates do not renew automatically. Prefer an API-based DNS plugin in production.
+
+When Certbot pauses, create the TXT record it requests in your DNS panel. For `gateway.example.com`, the full record name is `_acme-challenge.gateway.example.com`. If the panel appends `example.com` automatically, enter `_acme-challenge.gateway`. Use the exact token Certbot prints as the value. Keep any earlier token from the same run until validation completes.
 
 ```bash
-sudo docker compose logs core -n 100
+dig +short TXT _acme-challenge.gateway.example.com
 ```
 
-When `ARNS_ROOT_HOST` is configured, some localhost-based tests may not behave the same way as requests made through the configured public hostname. The final validation should therefore be performed through your domain.
-
-## Obtain an SSL Certificate
-
-AR.IO gateways need HTTPS for both the main gateway domain and wildcard ArNS subdomains.
-
-For:
-
-```text
-gateway.example.com
-*.gateway.example.com
-```
-
-request a wildcard certificate using a DNS challenge:
+Press Enter in Certbot once the expected token appears. Use the certificate and private-key paths printed by Certbot in the Nginx configuration. Open a separate configuration file, paste the example below, and replace the hostnames and certificate paths:
 
 ```bash
-sudo certbot certonly \
-  --manual \
-  --preferred-challenges dns \
-  -d gateway.example.com \
-  -d '*.gateway.example.com'
+sudo nano /etc/nginx/conf.d/ar-io-gateway.conf
 ```
-
-Certbot will ask you to create a DNS TXT record.
-
-Create the requested TXT record at your DNS provider and wait until it becomes publicly visible before continuing.
-
-You can verify it with:
-
-```bash
-dig TXT _acme-challenge.gateway.example.com
-```
-
-Continue Certbot only after the expected TXT value appears.
-
-### Wildcard Certificate Renewal
-
-Manual DNS wildcard certificates cannot normally renew unattended.
-
-For a production gateway, using a DNS provider with a supported Certbot DNS plugin or API-based ACME automation is preferable.
-
-Monitor certificate expiration:
-
-```bash
-sudo certbot certificates
-```
-
-Do not allow the gateway certificate to expire.
-
-## Configure Nginx
-
-Open the default Nginx configuration:
-
-```bash
-sudo nano /etc/nginx/sites-available/default
-```
-
-Use a configuration similar to:
 
 ```nginx
 server {
     listen 80;
     listen [::]:80;
-
     server_name gateway.example.com *.gateway.example.com;
-
-    location / {
-        return 301 https://$host$request_uri;
-    }
+    return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-
     server_name gateway.example.com *.gateway.example.com;
-
     ssl_certificate /etc/letsencrypt/live/gateway.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/gateway.example.com/privkey.pem;
 
     location / {
         proxy_pass http://localhost:3000;
-
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-
         proxy_http_version 1.1;
-
         proxy_set_header X-AR-IO-Origin $http_x_ar_io_origin;
         proxy_set_header X-AR-IO-Origin-Node-Release $http_x_ar_io_origin_node_release;
         proxy_set_header X-AR-IO-Hops $http_x_ar_io_hops;
@@ -458,206 +243,35 @@ server {
 }
 ```
 
-Replace:
-
-```text
-gateway.example.com
-```
-
-with your actual gateway domain.
-
-The `X-AR-IO-*` headers are important for AR.IO gateway communication and should not be removed from the proxy configuration.
-
-## Test Nginx
-
-Always test the configuration before reloading:
-
 ```bash
-sudo nginx -t
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-If the result is successful:
-
-```bash
-sudo systemctl reload nginx
-```
-
-Check the service:
-
-```bash
-sudo systemctl status nginx
-```
-
-## Test HTTPS
-
-Check the gateway:
-
-```bash
-curl -I https://gateway.example.com
-```
-
-Then test the official AR.IO gateway test transaction:
+## Verify
 
 ```bash
 curl https://gateway.example.com/3lyxgbgEvqNSvJrTX2J7CfRychUD5KClFhhVLyTPNCQ
+curl -s https://gateway.example.com/ar-io/info | jq '{release, wallet, programIds}'
+curl -I -H "Host: ardrive.gateway.example.com" https://gateway.example.com/
 ```
 
-The expected response is:
+The first command should return `1984`. Observer reports should be available at:
 
 ```text
-1984
+https://gateway.example.com/ar-io/observer/reports/current
 ```
 
-If you receive `1984`, the gateway is successfully serving Arweave data through your domain.
+## Join the Network
 
-## Check Gateway Information
+Running the node does not register it. After DNS, HTTPS, data retrieval and the observer work, register at [gateways.ar.io](https://gateways.ar.io) with the same operator address used for `AR_IO_WALLET`.
 
-Check the AR.IO information endpoint:
+Mainnet registration requires the public FQDN, unique observer address, gateway properties transaction ID, at least 20,000 ARIO operator stake and SOL for fees.
 
-```bash
-curl -s https://gateway.example.com/ar-io/info | jq
-```
+Avoid `docker compose down -v`; it can delete volumes containing indexes and cached data.
 
-Pay particular attention to the configured wallet and network information.
+## Official Sources
 
-After the Solana migration, the gateway should report the Solana configuration expected for the network you are targeting.
-
-## Test Wildcard / ArNS Resolution
-
-Test a known ArNS-style subdomain:
-
-```bash
-curl -I https://ardrive.gateway.example.com
-```
-
-The request should reach your gateway using the wildcard DNS record and wildcard SSL certificate.
-
-If the main domain works but subdomains fail, check:
-
-- wildcard DNS
-- wildcard SSL certificate
-- Nginx `server_name`
-- `ARNS_ROOT_HOST`
-- gateway logs
-
-## Check the Observer
-
-Follow observer-related logs:
-
-```bash
-sudo docker compose logs observer -f -n 100
-```
-
-Or monitor both services:
-
-```bash
-sudo docker compose logs core observer -f -n 100
-```
-
-Observer-related problems are often caused by:
-
-- incorrect Solana wallet configuration
-- missing private key/keypair
-- insufficient SOL for transactions
-- upload signer configuration
-- Solana RPC connectivity
-- incorrect network configuration
-
-## Useful Commands
-
-Check running containers:
-
-```bash
-sudo docker compose ps
-```
-
-Start the gateway:
-
-```bash
-sudo docker compose up -d
-```
-
-Stop the gateway:
-
-```bash
-sudo docker compose down
-```
-
-Restart the gateway:
-
-```bash
-sudo docker compose restart
-```
-
-Follow core logs:
-
-```bash
-sudo docker compose logs core -f -n 100
-```
-
-Follow observer logs:
-
-```bash
-sudo docker compose logs observer -f -n 100
-```
-
-Check Nginx:
-
-```bash
-sudo nginx -t
-sudo systemctl status nginx
-```
-
-Check certificates:
-
-```bash
-sudo certbot certificates
-```
-
-Check disk space:
-
-```bash
-df -h
-```
-
-Check Docker disk usage:
-
-```bash
-sudo docker system df
-```
-
-## Final Checklist
-
-Before considering the gateway installation complete, verify:
-
-- Docker containers are running
-- Core service is healthy
-- Observer is running
-- Domain resolves to the correct server
-- Wildcard DNS resolves correctly
-- HTTPS works
-- Wildcard HTTPS works
-- Nginx configuration passes
-- AR.IO headers are forwarded
-- Gateway test returns `1984`
-- `/ar-io/info` responds
-- Solana wallet configuration is correct
-- Observer has the required signing configuration
-- Wallets have sufficient SOL for required protocol transactions
-
-## Joining the AR.IO Network
-
-Running a gateway and registering it in the AR.IO Gateway Address Registry are separate steps.
-
-A production gateway should first be fully functional with:
-
-- custom domain
-- HTTPS
-- wildcard ArNS resolution
-- working gateway requests
-- correct Solana wallet configuration
-
-Network registration currently requires ARIO operator stake and SOL for Solana transaction fees.
-
-Complete and verify the gateway installation before registering it on the network.
-
+- [Installation & Setup](https://docs.ar.io/build/run-a-gateway/quick-start)
+- [Solana Migration for Operators](https://docs.ar.io/build/run-a-gateway/manage/solana-migration/)
+- [Join the Network](https://docs.ar.io/build/run-a-gateway/join-the-network)
+- [Official ar-io-node repository](https://github.com/ar-io/ar-io-node)

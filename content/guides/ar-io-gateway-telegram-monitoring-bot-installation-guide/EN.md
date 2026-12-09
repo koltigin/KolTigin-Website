@@ -35,8 +35,9 @@ sudo bash "$ario_install_dir/install-ario-monitor.sh"
 1. Choose **Türkçe** or **English**.
 2. Enter the BotFather token and your gateway URL (`https://ario.example.com`).
 3. If Cloudflare proxies your gateway and Nginx listens on port 443 on the same server, enter `127.0.0.1` as the optional origin host.
-4. Send the one-time `/start CODE` shown by the installer to your bot in a private chat. The script detects the Chat ID and sends the first status message.
-5. The installer enables `ario-monitor.service`. Send `/status` or `/durum` in Telegram to check it.
+4. Choose an automatic report interval: 30 minutes, 1 hour, 3 hours, 12 hours, or 24 hours. The default is 24 hours.
+5. Send the one-time `/start CODE` shown by the installer to your bot in a private chat. The script detects the Chat ID and sends the first status message.
+6. The installer enables `ario-monitor.service`. Send `/status` or `/durum` in Telegram to check it.
 
 ## Status and logs
 
@@ -58,4 +59,3 @@ sudo rm -f -- /etc/systemd/system/ario-monitor.service \
   /usr/local/lib/ario-monitor/ario-monitor.py &&
 sudo systemctl daemon-reload
 ```
-

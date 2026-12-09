@@ -1,7 +1,9 @@
 ---
-date: 2026-12-09
 coverLogos: ["/assets/images/cover-logos/ario.svg"]
 slug: ar-io-gateway-telegram-izleme-botu-kurulum-rehberi
+date: 2026-12-09
+title: "AR.IO Gateway Telegram İzleme Botu Kurulum Rehberi"
+description: "Ubuntu VPS üzerinde AR.IO Gateway sağlığını, Arweave blok yüksekliğini ve TLS sertifikasının kalan süresini Telegram’dan izleyin."
 ---
 
 # AR.IO Gateway Telegram İzleme Botu Kurulum Rehberi
@@ -33,8 +35,9 @@ sudo bash "$ario_install_dir/install-ario-monitor.sh"
 1. Menüden **Türkçe** veya **English** seç.
 2. BotFather token’ını ve gateway adresini gir (`https://ario.ornekalanadi.com`).
 3. Cloudflare proxy kullanıyorsan ve Nginx aynı sunucuda 443 portunu dinliyorsa, origin adresi olarak `127.0.0.1` girebilirsin. Bu alan isteğe bağlıdır.
-4. Kurulumun gösterdiği tek kullanımlık `/start KOD` komutunu botuna özel mesaj olarak gönder. Script Chat ID’yi otomatik alır ve Telegram’a ilk durum mesajını yollar.
-5. Kurulum `ario-monitor.service` servisini etkinleştirir. Telegram’dan `/durum` veya `/status` göndererek kontrol et.
+4. Otomatik rapor sıklığını seç: 30 dakika, 1 saat, 3 saat, 12 saat veya 24 saat. Varsayılan 24 saattir.
+5. Kurulumun gösterdiği tek kullanımlık `/start KOD` komutunu botuna özel mesaj olarak gönder. Script Chat ID’yi otomatik alır ve Telegram’a ilk durum mesajını yollar.
+6. Kurulum `ario-monitor.service` servisini etkinleştirir. Telegram’dan `/durum` veya `/status` göndererek kontrol et.
 
 ## Durum ve loglar
 

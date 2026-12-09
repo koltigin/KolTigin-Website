@@ -14,10 +14,6 @@ links:
     en: "Setup Guide"
     tr: "Kurulum Rehberi"
   guide: aro-network-depin-ubuntu-vps-installation-guide
-- label:
-    en: "Telegram Bot"
-    tr: "Telegram Bot"
-  guide: ar-io-gateway-telegram-monitoring-bot-installation-guide
 referral_url: https://dashboard.aro.network/signup?referral=9KAG
 referral_code: 9KAG
 ---

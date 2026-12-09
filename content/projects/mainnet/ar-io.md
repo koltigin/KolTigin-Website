@@ -37,4 +37,8 @@ links:
     en: "AR.IO Disk Guard"
     tr: "AR.IO Disk Guard"
   guide: ar-io-disk-guard
+- label:
+    en: "Telegram Bot"
+    tr: "Telegram Bot"
+  guide: ar-io-gateway-telegram-monitoring-bot-installation-guide
 ---

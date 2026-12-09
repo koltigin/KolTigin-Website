@@ -15,18 +15,18 @@
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AR.IO Gateway Kurulumu</title>
-  <meta name="description" content="Bu rehber, Ubuntu sunucu üzerinde Docker, özel domain, SSL ve Nginx kullanarak bir AR.IO Gateway kurulumunu anlatır.">
+  <meta name="description" content="Bu rehber Ubuntu sunucuda Docker, özel alan adı, wildcard DNS, SSL ve Nginx ile üretime uygun AR.IO Gateway kurulumunu anlatır.">
   <link rel="canonical" href="https://koltigin.xyz/guides/ar-io-gateway-kurulumu/TR/">
   <meta name="theme-color" content="#121212">
   <meta property="og:type" content="article">
   <meta property="og:title" content="AR.IO Gateway Kurulumu">
-  <meta property="og:description" content="Bu rehber, Ubuntu sunucu üzerinde Docker, özel domain, SSL ve Nginx kullanarak bir AR.IO Gateway kurulumunu anlatır.">
+  <meta property="og:description" content="Bu rehber Ubuntu sunucuda Docker, özel alan adı, wildcard DNS, SSL ve Nginx ile üretime uygun AR.IO Gateway kurulumunu anlatır.">
   <meta property="og:url" content="https://koltigin.xyz/guides/ar-io-gateway-kurulumu/TR/">
   <meta property="og:image" content="https://koltigin.xyz/assets/images/og/guides/tr/ar-io-gateway-installation.png?v=4d7754e5be24">
   <meta property="og:locale" content="tr_TR">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="AR.IO Gateway Kurulumu">
-  <meta name="twitter:description" content="Bu rehber, Ubuntu sunucu üzerinde Docker, özel domain, SSL ve Nginx kullanarak bir AR.IO Gateway kurulumunu anlatır.">
+  <meta name="twitter:description" content="Bu rehber Ubuntu sunucuda Docker, özel alan adı, wildcard DNS, SSL ve Nginx ile üretime uygun AR.IO Gateway kurulumunu anlatır.">
   <meta name="twitter:image" content="https://koltigin.xyz/assets/images/og/guides/tr/ar-io-gateway-installation.png?v=4d7754e5be24">
   <link rel="icon" href="/assets/images/common/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="shortcut icon" href="/assets/images/common/favicon-32.png" type="image/png">
@@ -41,7 +41,7 @@
   <link rel="alternate" hreflang="x-default" href="https://koltigin.xyz/guides/ar-io-gateway-installation/EN/">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"AR.IO Gateway Kurulumu","description":"Bu rehber, Ubuntu sunucu üzerinde Docker, özel domain, SSL ve Nginx kullanarak bir AR.IO Gateway kurulumunu anlatır.","author":{"@type":"Person","name":"KolTigin"},"image":"https://koltigin.xyz/assets/images/og/guides/tr/ar-io-gateway-installation.png?v=4d7754e5be24","url":"https://koltigin.xyz/guides/ar-io-gateway-kurulumu/TR/","mainEntityOfPage":"https://koltigin.xyz/guides/ar-io-gateway-kurulumu/TR/","inLanguage":"tr","datePublished":"2026-09-13"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"AR.IO Gateway Kurulumu","description":"Bu rehber Ubuntu sunucuda Docker, özel alan adı, wildcard DNS, SSL ve Nginx ile üretime uygun AR.IO Gateway kurulumunu anlatır.","author":{"@type":"Person","name":"KolTigin"},"image":"https://koltigin.xyz/assets/images/og/guides/tr/ar-io-gateway-installation.png?v=4d7754e5be24","url":"https://koltigin.xyz/guides/ar-io-gateway-kurulumu/TR/","mainEntityOfPage":"https://koltigin.xyz/guides/ar-io-gateway-kurulumu/TR/","inLanguage":"tr","datePublished":"2026-09-13"}</script>
   <script>try{localStorage.setItem("siteLang","tr");}catch(e){}</script>
 </head>
 
@@ -294,299 +294,162 @@
         </header>
         <div class="guide-body blog-post-content" data-guide-content>
 <h1>AR.IO Gateway Kurulumu</h1>
-<p>Bu rehber, Ubuntu sunucu üzerinde Docker, özel domain, SSL ve Nginx kullanarak bir AR.IO Gateway kurulumunu anlatır.</p>
-<p>AR.IO protokol katmanı Solana&#x27;ya taşındı. Gateway hâlâ Arweave verilerini sunar ve indeksler, ancak operator ve observer kimlikleri artık Solana adreslerini kullanır.</p>
-<p>Bu rehber gateway altyapısını çalışır hale getirmeye odaklanır. Gateway&#x27;i AR.IO ağına kaydetmek ve ARIO stake etmek ayrı işlemlerdir.</p>
-<h2>Sistem Gereksinimleri</h2>
-<h3>Minimum</h3>
-<ul><li>4 CPU çekirdeği</li><li>4 GB RAM</li><li>500 GB depolama</li><li>SSD önerilir</li><li>Stabil 50 Mbps internet bağlantısı</li></ul>
-<h3>Önerilen</h3>
-<ul><li>12 CPU çekirdeği</li><li>32 GB RAM</li><li>2 TB SSD</li><li>Stabil 1 Gbps internet bağlantısı</li></ul>
-<p>Uzun süre çalışacak production gateway için SSD ve yeterli boş disk alanı kullanılması önemlidir.</p>
-<h2>Sunucuyu Güncelleme</h2>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo apt update -y &amp;&amp; sudo apt upgrade -y</code></pre></div>
-<h2>Gerekli Paketleri Kurma</h2>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo apt install -y curl openssh-server git certbot nginx sqlite3 build-essential</code></pre></div>
-<p>SSH servisini etkinleştirin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo systemctl enable ssh</code></pre></div>
-<h2>Firewall Ayarları</h2>
-<p>SSH, HTTP ve HTTPS portlarına izin verin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo ufw allow 22
-sudo ufw allow 80
-sudo ufw allow 443
+<p>Bu rehber Ubuntu sunucuda Docker, özel alan adı, wildcard DNS, SSL ve Nginx ile üretime uygun AR.IO Gateway kurulumunu anlatır.</p>
+<p>AR.IO, protokol yürütme katmanını AO&#x27;dan Solana&#x27;ya taşıdı. Gateway hâlâ Arweave verilerini indeksler ve sunar; kayıt, staking, gözlem ve ödül işlemleri artık Solana kullanır.</p>
+<blockquote><p>Bu topluluk rehberi güncel resmî AR.IO belgelerine dayanır. Üretimde kullanmadan önce resmî belgeleri ve sürüm notlarını kontrol edin.</p></blockquote>
+<h2>Neler Değişti?</h2>
+<ul><li>Operatör ve observer kimlikleri Solana Ed25519 adresleridir.</li><li>Protokol durumu AO Compute Unit yerine Solana&#x27;dan okunur.</li><li>Gözlemler Solana işlemleri olarak gönderilir.</li><li>Observer işlem ücretleri için SOL tutmalı ve tek bir gateway&#x27;e özgü olmalıdır.</li><li>Mainnet minimum operatör stake miktarı 20.000 ARIO&#x27;dur.</li></ul>
+<h2>Gereksinimler</h2>
+<p>Minimum: 4 CPU çekirdeği, 4 GB RAM, 500 GB SSD ve kararlı 50 Mbps internet.</p>
+<p>Önerilen: 12 CPU çekirdeği, 32 GB RAM, 2 TB SSD ve kararlı 1 Gbps internet.</p>
+<p>Yeni sürümlerde Index Sharing varsayılan olarak etkindir. Varsayılan disk bütçesi için en az 64 GiB boş alan bırakın. Eş bağlantıları için TCP/UDP 6881 önerilir ancak zorunlu değildir.</p>
+<h2>Ubuntu&#x27;yu Hazırlayın</h2>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo apt update -y &amp;&amp; sudo apt upgrade -y
+sudo apt install -y curl openssh-server git certbot nginx sqlite3 build-essential jq dnsutils
+sudo systemctl enable --now ssh
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
 sudo ufw enable</code></pre></div>
-<p>Kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo ufw status</code></pre></div>
-<p>UFW&#x27;yi etkinleştirirken SSH bağlantınızı engellemediğinizden emin olun.</p>
+<p>İsteğe bağlı Index Sharing portları:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo ufw allow 6881/tcp
+sudo ufw allow 6881/udp</code></pre></div>
 <h2>Docker Kurulumu</h2>
-<p>Docker&#x27;ın resmi repository&#x27;sini ekleyin:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo apt-get update
 sudo apt-get install -y ca-certificates curl
-
 sudo install -m 0755 -d /etc/apt/keyrings
-
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
-  -o /etc/apt/keyrings/docker.asc
-
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
-
-echo \
-  &quot;deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release &amp;&amp; echo &quot;$VERSION_CODENAME&quot;) stable&quot; | \
-  sudo tee /etc/apt/sources.list.d/docker.list &gt; /dev/null
-
-sudo apt-get update</code></pre></div>
-<p>Docker Engine ve Docker Compose&#x27;u kurun:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo apt-get install -y \
-  docker-ce \
-  docker-ce-cli \
-  containerd.io \
-  docker-buildx-plugin \
-  docker-compose-plugin</code></pre></div>
-<p>Kurulumu kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>docker --version
+echo &quot;deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release &amp;&amp; echo &quot;$VERSION_CODENAME&quot;) stable&quot; | sudo tee /etc/apt/sources.list.d/docker.list &gt; /dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+docker --version
 docker compose version</code></pre></div>
-<h2>Node.js Kurulumu</h2>
-<p>NVM&#x27;yi kurun:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash</code></pre></div>
-<p>Shell&#x27;i yeniden yükleyin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>source ~/.bashrc</code></pre></div>
-<p>Güncel resmi AR.IO kurulum dokümanında kullanılan Node.js sürümünü kurun:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>nvm install 20.11.1
-nvm use 20.11.1
+<h2>Node.js ve Yarn Kurulumu</h2>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.bashrc
+nvm install 20.19.6
+nvm use 20.19.6
 npm install -g yarn@1.22.22</code></pre></div>
-<p>Sürümleri kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>node -v
-npm -v
-yarn -v</code></pre></div>
-<h2>AR.IO Node Repository&#x27;sini Klonlama</h2>
-<p>Gateway&#x27;i tutacağınız dizine geçin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>cd ~</code></pre></div>
-<p>Resmi repository&#x27;yi klonlayın:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>git clone -b main https://github.com/ar-io/ar-io-node</code></pre></div>
-<p>Dizine girin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>cd ar-io-node</code></pre></div>
-<p>Gateway veritabanları node verileriyle birlikte tutulur. Ayrı bir SSD veya disk kullanacaksanız gateway büyük bir index oluşturmaya başlamadan önce depolama konumunu planlayın.</p>
-<h2>Solana Cüzdanlarını Hazırlama</h2>
-<p>Güncel AR.IO protokolü Solana kimliklerini kullanır.</p>
-<p>Bir operator ve observer adresine ihtiyacınız vardır.</p>
-<p>Operator:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>AR_IO_WALLET</code></pre></div>
-<p>ile tanımlanır.</p>
-<p>Observer:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>OBSERVER_WALLET</code></pre></div>
-<p>ile tanımlanır.</p>
-<p>Observer adresi gateway için benzersiz olmalıdır.</p>
-<p>Basit bir kurulumda aynı Solana keypair birden fazla gateway rolünde kullanılabilir. Daha güçlü anahtar ayrımı isteyen operatorler observer için ayrı bir keypair kullanabilir.</p>
-<p>Private key veya keypair JSON dosyalarını hiçbir zaman paylaşmayın.</p>
-<h2>Environment Dosyasını Oluşturma</h2>
-<p>AR.IO node dizininde:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>nano .env</code></pre></div>
-<p>Temel yapılandırma:</p>
+<h2>Solana Kimliğini Oluşturun</h2>
+<p>Resmî Anza Solana CLI aracını kurup keypair oluşturun:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sh -c &quot;$(curl -sSfL https://release.anza.xyz/stable/install)&quot;
+solana-keygen new --outfile ~/operator-keypair.json
+solana-keygen pubkey ~/operator-keypair.json</code></pre></div>
+<p>Önerilen basit tek anahtarlı yapıda ekrana yazdırılan açık adresi hem operatör hem observer için kullanın. Observer adresi başka gateway tarafından kullanılmamalıdır. Adrese SOL gönderin; resmî belgeler birkaç aylık işlem için yaklaşık 0,5 SOL bütçe önerir. Keypair, özel anahtar ve seed kelimelerini paylaşmayın.</p>
+<h3>Mevcut Gateway Cüzdanlarını Geri Yükleyin</h3>
+<p>Kayıtlı gateway’i yeniden kuruyorsanız yeni anahtar oluşturma adımını atlayın. Önce node deposunu klonlayın ve komutları depo kökünde çalıştırın. Kayıtlı Solana operatör ve observer adreslerini aynen geri yükleyin. Gateway hâlâ eski AO kimliğini kullanıyorsa aşağıdaki resmî geçiş rehberini izleyin.</p>
+<p>JSON yedeğiniz varsa <code>mkdir -p wallets</code> ve <code>install -m 600 /yedek/yolu/operator-keypair.json wallets/operator-keypair.json</code> komutlarıyla geri yükleyin. Ayrı observer adresi kullandıysanız onun JSON dosyasını da <code>wallets/observer-keypair.json</code> olarak geri yükleyin. Bu komutları yeni klonladığınız depoda çalıştırın.</p>
+<p>Elinizde yalnızca Base58 biçiminde dışa aktarılmış özel anahtar varsa aşağıdaki Bash fonksiyonu anahtarı ekrana yansıtmadan alır, anahtar çiftini doğrular, mevcut dosyanın üzerine yazmaz ve yalnızca açık adresi gösterir.</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>import_gateway_key() (
+  set -o pipefail
+  umask 077
+  mkdir -p wallets
+  read -r -s -p &quot;Base58 özel anahtar: &quot; key || exit 1
+  printf &#x27;\n&#x27; &gt;&amp;2
+  printf &#x27;%s\n&#x27; &quot;$key&quot; | node --input-type=module -e &#x27;
+    import bs58 from &quot;bs58&quot;;
+    import { Keypair } from &quot;@solana/web3.js&quot;;
+    import { readFileSync, writeFileSync } from &quot;node:fs&quot;;
+    try {
+      const bytes = bs58.decode(readFileSync(0, &quot;utf8&quot;).trim());
+      const wallet = Keypair.fromSecretKey(bytes);
+      writeFileSync(process.argv[1], JSON.stringify(Array.from(bytes)),
+        { flag: &quot;wx&quot;, mode: 0o600 });
+      console.log(wallet.publicKey.toBase58());
+    } catch {
+      console.error(&quot;İçe aktarma başarısız. Anahtar geçersiz veya hedef dosya yazılamıyor ya da zaten mevcut.&quot;);
+      process.exitCode = 1;
+    }
+  &#x27; &quot;$1&quot;
+)
+npm install --no-save --package-lock=false @solana/web3.js@1 bs58@6
+import_gateway_key wallets/operator-keypair.json</code></pre></div>
+<p>Ayrı observer için <code>import_gateway_key wallets/observer-keypair.json</code> komutunu kendi özel anahtarıyla çalıştırın. Kayıtlı iki adres aynıysa iki rol de operatör dosyasını kullanabilir. Rapor yükleme için ayrı imzacı tanımladıysanız onu da geri yükleyin.</p>
+<p>Compose’u başlatmadan önce <code>solana-keygen pubkey wallets/operator-keypair.json</code> çıktısını ve ayrı observer varsa <code>solana-keygen pubkey wallets/observer-keypair.json</code> çıktısını kayıtlı adreslerle karşılaştırın. <code>AR_IO_WALLET</code> ve <code>OBSERVER_WALLET</code> için bu adresleri kullanın, <code>OBSERVER_KEYPAIR_PATH</code> için ilgili <code>/app/wallets/</code> dosyasını belirtin. Aşağıdaki klonlama ve kopyalama adımlarından tamamladıklarınızı atlayın. Mevcut kaydınızı portalda eski operatör adresiyle kontrol edebilirsiniz.</p>
+<h2>Node&#x27;u Kurun ve Yapılandırın</h2>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>cd ~
+git clone -b main https://github.com/ar-io/ar-io-node
+cd ar-io-node
+cp ~/operator-keypair.json wallets/operator-keypair.json
+chmod 600 wallets/operator-keypair.json
+nano .env</code></pre></div>
+<p>Örnek değerlerin tamamını değiştirin:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>env</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>GRAPHQL_HOST=turbo-gateway.com
 GRAPHQL_PORT=443
 START_HEIGHT=1000000
-
 RUN_OBSERVER=true
+ARNS_ROOT_HOST=gateway.example.com
 
-ARNS_ROOT_HOST=YOUR_DOMAIN
+AR_IO_WALLET=SOLANA_ACIK_ADRESINIZ
+OBSERVER_WALLET=SOLANA_ACIK_ADRESINIZ
+SOLANA_RPC_URL=OZEL_SOLANA_RPC_ADRESINIZ
 
-AR_IO_WALLET=YOUR_SOLANA_OPERATOR_PUBLIC_KEY
-OBSERVER_WALLET=YOUR_SOLANA_OBSERVER_PUBLIC_KEY
-
-OBSERVER_PRIVATE_KEY=YOUR_OBSERVER_BASE58_PRIVATE_KEY
-SOLANA_UPLOAD_PRIVATE_KEY=YOUR_OBSERVER_BASE58_PRIVATE_KEY</code></pre></div>
-<p>Aşağıdaki alanları kendi bilgilerinizle değiştirin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>YOUR_DOMAIN
-YOUR_SOLANA_OPERATOR_PUBLIC_KEY
-YOUR_SOLANA_OBSERVER_PUBLIC_KEY
-YOUR_OBSERVER_BASE58_PRIVATE_KEY</code></pre></div>
-<p>Gerçek değerleri yazarken <code>&lt; &gt;</code> işaretlerini kullanmayın.</p>
-<h3>Keypair Dosyası Kullanmak</h3>
-<p>Inline private key yerine JSON keypair kullanmak istiyorsanız gerekli dosyayı gateway&#x27;in <code>wallets</code> dizinine yerleştirin.</p>
-<p>Ardından:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>env</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>OBSERVER_PRIVATE_KEY=
-SOLANA_UPLOAD_PRIVATE_KEY=</code></pre></div>
-<p>satırlarını kullanmayın ve bunun yerine:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>env</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>OBSERVER_KEYPAIR_PATH=/app/wallets/YOUR_OBSERVER_KEYPAIR.json
-SOLANA_UPLOAD_KEYPAIR_PATH=/app/wallets/YOUR_OBSERVER_KEYPAIR.json</code></pre></div>
-<p>kullanın.</p>
-<p>Aynı rol için hem inline private key hem de keypair path tanımlamayın.</p>
-<h2>Cüzdan Dosyalarını Koruma</h2>
-<p>Private key içeren dosyalar dışarıdan erişilebilir olmamalıdır.</p>
-<p>Örneğin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>chmod 600 wallets/*.json</code></pre></div>
-<p>Aşağıdaki dosya ve bilgileri public Git repository&#x27;ye göndermeyin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>.env
-wallets/
-private key
-seed phrase</code></pre></div>
-<h2>DNS Ayarları</h2>
-<p>Gateway için bir domaine ihtiyacınız vardır.</p>
-<p>Örnek gateway domaini:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>gateway.example.com</code></pre></div>
-<p>Gateway domainini sunucunun IP adresine yönlendiren A kaydı oluşturun:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>gateway.example.com -&gt; SERVER_IP</code></pre></div>
-<p>AR.IO, ArNS isimlerinin çözümlenebilmesi için wildcard subdomain desteğine de ihtiyaç duyar.</p>
-<p>Ayrıca:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>*.gateway.example.com -&gt; SERVER_IP</code></pre></div>
-<p>kaydı oluşturun.</p>
-<p>Sonuçta:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>gateway.example.com
-*.gateway.example.com</code></pre></div>
-<p>aynı gateway sunucusuna yönlenmelidir.</p>
-<p>DNS yayılımının tamamlanmasını bekleyin.</p>
-<p>Ana domaini kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>dig +short gateway.example.com</code></pre></div>
-<p>Wildcard kaydını kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>dig +short test.gateway.example.com</code></pre></div>
-<p>Her ikisi de sunucunuzun IP adresini döndürmelidir.</p>
-<h2>Gateway&#x27;i Başlatma</h2>
-<p>AR.IO node dizininde:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose up -d</code></pre></div>
-<p>Container&#x27;ları kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose ps</code></pre></div>
-<p>Core loglarını takip edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose logs core -f -n 100</code></pre></div>
-<p>Core ve observer loglarını birlikte takip edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose logs core observer -f -n 100</code></pre></div>
-<p>Log ekranından çıkmak için:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>Ctrl+C</code></pre></div>
-<p>kullanın. Bu işlem container&#x27;ları durdurmaz.</p>
-<h2>Lokal Gateway Kontrolü</h2>
-<p>Servislerin durumunu kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose ps</code></pre></div>
-<p>Core loglarını inceleyebilirsiniz:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose logs core -n 100</code></pre></div>
-<p><code>ARNS_ROOT_HOST</code> tanımlandığında localhost üzerinden yapılan bazı testler, yapılandırılmış public hostname üzerinden yapılan isteklerle aynı şekilde davranmayabilir. Bu nedenle son doğrulama domain üzerinden yapılmalıdır.</p>
-<h2>SSL Sertifikası Alma</h2>
-<p>AR.IO gateway&#x27;in hem ana domain hem de wildcard ArNS subdomainleri için HTTPS desteğine ihtiyacı vardır.</p>
-<p>Örneğin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>gateway.example.com
-*.gateway.example.com</code></pre></div>
-<p>için DNS challenge kullanarak wildcard sertifika alın:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo certbot certonly \
-  --manual \
-  --preferred-challenges dns \
-  -d gateway.example.com \
-  -d &#x27;*.gateway.example.com&#x27;</code></pre></div>
-<p>Certbot sizden bir DNS TXT kaydı oluşturmanızı isteyecektir.</p>
-<p>DNS sağlayıcınızda istenen TXT kaydını oluşturun ve devam etmeden önce kaydın internette görünmesini bekleyin.</p>
-<p>Kontrol:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>dig TXT _acme-challenge.gateway.example.com</code></pre></div>
-<p>Beklenen TXT değeri görünmeden Certbot işlemine devam etmeyin.</p>
-<h3>Wildcard Sertifika Yenileme</h3>
-<p>Manual DNS yöntemiyle alınan wildcard sertifikalar genellikle otomatik olarak yenilenemez.</p>
-<p>Production gateway için DNS sağlayıcınızın API&#x27;sini kullanan desteklenen bir Certbot DNS plugin veya başka bir ACME otomasyonu tercih edilmelidir.</p>
-<p>Sertifikaları kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo certbot certificates</code></pre></div>
-<p>Gateway sertifikasının süresinin dolmasına izin vermeyin.</p>
-<h2>Nginx Yapılandırması</h2>
-<p>Nginx yapılandırmasını açın:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo nano /etc/nginx/sites-available/default</code></pre></div>
-<p>Aşağıdakine benzer bir yapılandırma kullanın:</p>
+SOLANA_KEYPAIR_PATH=/app/wallets/operator-keypair.json
+SOLANA_UPLOAD_KEYPAIR_PATH=/app/wallets/operator-keypair.json
+ENABLE_EPOCH_CRANKING=false</code></pre></div>
+<ul><li>Üretimde özel Solana RPC kullanın; herkese açık uç nokta hız sınırlamalıdır.</li><li>Yollar container içindedir ve <code>/app/wallets/</code> ile başlamalıdır.</li><li>Güncel Docker sürümleri resmî AR.IO mainnet program kimliklerini varsayılan olarak içerir.</li><li>Epoch cranking&#x27;i yalnızca operatörün bu işlem ücretlerini ödemesini bilinçli olarak istiyorsanız açın.</li><li>Aynı rol için hem keypair yolu hem satır içi özel anahtar tanımlamayın.</li></ul>
+<p>JSON yerine Phantom biçiminde base58 özel anahtar kullanacaksanız keypair yolu değişkenlerini kaldırıp şunları kullanın:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>env</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>SOLANA_PRIVATE_KEY=BASE58_OZEL_ANAHTARINIZ
+OBSERVER_PRIVATE_KEY=BASE58_OZEL_ANAHTARINIZ
+SOLANA_UPLOAD_PRIVATE_KEY=BASE58_OZEL_ANAHTARINIZ</code></pre></div>
+<p><code>.env</code> ve <code>wallets/</code> dizinlerini koruyun; Git&#x27;e eklemeyin.</p>
+<h2>İsteğe Bağlı Index Sharing Başlangıcı</h2>
+<p>Release 85+, zincirin güncel ucunu izlerken geçmiş L1 indeks bantlarını indirebilir. <code>START_HEIGHT</code> satırını kaldırın, güvendiğiniz yayıncıyı seçin ve ilk normal başlangıçtan önce çalıştırın:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>./tools/index-swarm-setup --subscribe YAYINCI_CUZDAN_ADRESI --l1</code></pre></div>
+<p>Önce resmî Index Sharing belgesini okuyun. İlk başlangıçtan önce <code>--restart</code> eklemeyin.</p>
+<h2>DNS ve Başlatma</h2>
+<p>İki kaydı da sunucuya yönlendirin:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>gateway.example.com   -&gt; SUNUCU_IP
+*.gateway.example.com -&gt; SUNUCU_IP</code></pre></div>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose up -d
+sudo docker compose ps
+sudo docker compose logs core observer -f -n 100</code></pre></div>
+<h2>SSL ve Nginx</h2>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo certbot certonly --manual --preferred-challenges dns -d gateway.example.com -d &#x27;*.gateway.example.com&#x27;</code></pre></div>
+<p>Manuel DNS sertifikaları otomatik yenilenmez. Üretimde API tabanlı DNS eklentisi tercih edin.</p>
+<p>Certbot durakladığında DNS panelinizde istediği TXT kaydını oluşturun. <code>gateway.example.com</code> için tam kayıt adı <code>_acme-challenge.gateway.example.com</code> olur. Panel <code>example.com</code> kısmını otomatik ekliyorsa <code>_acme-challenge.gateway</code> yazın. Değer olarak Certbot’un gösterdiği kodu aynen girin. Aynı çalıştırmada istenen önceki değerleri doğrulama tamamlanana kadar tutun.</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>dig +short TXT _acme-challenge.gateway.example.com</code></pre></div>
+<p>Beklenen değer göründüğünde Certbot ekranında Enter’a basın. Nginx ayarında Certbot’un gösterdiği sertifika ve özel anahtar yollarını kullanın. Ayrı bir yapılandırma dosyası açın, aşağıdaki örneği yapıştırın ve alan adlarıyla sertifika yollarını değiştirin:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo nano /etc/nginx/conf.d/ar-io-gateway.conf</code></pre></div>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>nginx</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>server {
     listen 80;
     listen [::]:80;
-
     server_name gateway.example.com *.gateway.example.com;
-
-    location / {
-        return 301 https://$host$request_uri;
-    }
+    return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-
     server_name gateway.example.com *.gateway.example.com;
-
     ssl_certificate /etc/letsencrypt/live/gateway.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/gateway.example.com/privkey.pem;
 
     location / {
         proxy_pass http://localhost:3000;
-
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-
         proxy_http_version 1.1;
-
         proxy_set_header X-AR-IO-Origin $http_x_ar_io_origin;
         proxy_set_header X-AR-IO-Origin-Node-Release $http_x_ar_io_origin_node_release;
         proxy_set_header X-AR-IO-Hops $http_x_ar_io_hops;
     }
 }</code></pre></div>
-<p>Buradaki:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>gateway.example.com</code></pre></div>
-<p>değerini kendi gateway domaininizle değiştirin.</p>
-<p><code>X-AR-IO-*</code> header&#x27;ları AR.IO gateway iletişimi açısından önemlidir ve proxy yapılandırmasından çıkarılmamalıdır.</p>
-<h2>Nginx Yapılandırmasını Test Etme</h2>
-<p>Reload işleminden önce mutlaka test edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo nginx -t</code></pre></div>
-<p>Sonuç başarılıysa:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo systemctl reload nginx</code></pre></div>
-<p>Servisi kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo systemctl status nginx</code></pre></div>
-<h2>HTTPS Kontrolü</h2>
-<p>Gateway&#x27;i kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>curl -I https://gateway.example.com</code></pre></div>
-<p>Ardından resmi AR.IO test transaction&#x27;ını deneyin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>curl https://gateway.example.com/3lyxgbgEvqNSvJrTX2J7CfRychUD5KClFhhVLyTPNCQ</code></pre></div>
-<p>Beklenen cevap:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>1984</code></pre></div>
-<p><code>1984</code> cevabını alıyorsanız gateway domain üzerinden Arweave verisini başarıyla sunuyor demektir.</p>
-<h2>Gateway Bilgilerini Kontrol Etme</h2>
-<p>AR.IO bilgi endpoint&#x27;ini kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>curl -s https://gateway.example.com/ar-io/info | jq</code></pre></div>
-<p>Özellikle wallet ve network bilgilerini kontrol edin.</p>
-<p>Solana geçişinden sonra gateway&#x27;in hedeflediğiniz network için doğru Solana yapılandırmasını göstermesi gerekir.</p>
-<h2>Wildcard / ArNS Kontrolü</h2>
-<p>Bilinen bir ArNS tarzı subdomain ile kontrol yapabilirsiniz:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>curl -I https://ardrive.gateway.example.com</code></pre></div>
-<p>İstek wildcard DNS kaydı ve wildcard SSL sertifikası üzerinden gateway&#x27;e ulaşmalıdır.</p>
-<p>Ana domain çalışıyor fakat subdomainler çalışmıyorsa şunları kontrol edin:</p>
-<ul><li>wildcard DNS</li><li>wildcard SSL sertifikası</li><li>Nginx <code>server_name</code></li><li><code>ARNS_ROOT_HOST</code></li><li>gateway logları</li></ul>
-<h2>Observer Kontrolü</h2>
-<p>Observer loglarını takip edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose logs observer -f -n 100</code></pre></div>
-<p>Core ve observer servislerini birlikte takip etmek için:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose logs core observer -f -n 100</code></pre></div>
-<p>Observer sorunlarının yaygın nedenleri:</p>
-<ul><li>hatalı Solana wallet yapılandırması</li><li>eksik private key veya keypair</li><li>işlem ücretleri için yetersiz SOL</li><li>upload signer yapılandırması</li><li>Solana RPC bağlantı problemi</li><li>yanlış network yapılandırması</li></ul>
-<h2>Faydalı Komutlar</h2>
-<p>Çalışan container&#x27;ları kontrol edin:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose ps</code></pre></div>
-<p>Gateway&#x27;i başlatın:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose up -d</code></pre></div>
-<p>Gateway&#x27;i durdurun:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose down</code></pre></div>
-<p>Gateway&#x27;i yeniden başlatın:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose restart</code></pre></div>
-<p>Core logları:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose logs core -f -n 100</code></pre></div>
-<p>Observer logları:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker compose logs observer -f -n 100</code></pre></div>
-<p>Nginx kontrolü:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo nginx -t
-sudo systemctl status nginx</code></pre></div>
-<p>Sertifika kontrolü:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo certbot certificates</code></pre></div>
-<p>Disk kullanımı:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>df -h</code></pre></div>
-<p>Docker disk kullanımı:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo docker system df</code></pre></div>
-<h2>Son Kontrol Listesi</h2>
-<p>Kurulumu tamamlamadan önce şunları doğrulayın:</p>
-<ul><li>Docker container&#x27;ları çalışıyor</li><li>Core servisi sağlıklı</li><li>Observer çalışıyor</li><li>Domain doğru sunucuya yönleniyor</li><li>Wildcard DNS çalışıyor</li><li>HTTPS çalışıyor</li><li>Wildcard HTTPS çalışıyor</li><li>Nginx yapılandırması geçerli</li><li>AR.IO header&#x27;ları proxy üzerinden aktarılıyor</li><li>Gateway testi <code>1984</code> döndürüyor</li><li><code>/ar-io/info</code> endpoint&#x27;i cevap veriyor</li><li>Solana wallet yapılandırması doğru</li><li>Observer için gerekli signing yapılandırması mevcut</li><li>Gerekli protokol işlemleri için cüzdanlarda yeterli SOL bulunuyor</li></ul>
-<h2>AR.IO Ağına Katılma</h2>
-<p>Bir gateway çalıştırmak ile gateway&#x27;i AR.IO Gateway Address Registry&#x27;ye kaydetmek farklı işlemlerdir.</p>
-<p>Production gateway öncelikle şu özelliklerle tamamen çalışır durumda olmalıdır:</p>
-<ul><li>özel domain</li><li>HTTPS</li><li>wildcard ArNS çözümleme</li><li>çalışan gateway istekleri</li><li>doğru Solana wallet yapılandırması</li></ul>
-<p>Network registration işlemi güncel sistemde ARIO operator stake ve Solana işlem ücretleri için SOL gerektirir.</p>
-<p>Gateway kurulumunu ve kontrollerini tamamladıktan sonra network registration işlemine geçin.</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre></div>
+<h2>Doğrulama</h2>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>curl https://gateway.example.com/3lyxgbgEvqNSvJrTX2J7CfRychUD5KClFhhVLyTPNCQ
+curl -s https://gateway.example.com/ar-io/info | jq &#x27;{release, wallet, programIds}&#x27;
+curl -I -H &quot;Host: ardrive.gateway.example.com&quot; https://gateway.example.com/</code></pre></div>
+<p>İlk komut <code>1984</code> döndürmelidir. Observer raporları şu adreste bulunmalıdır:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>https://gateway.example.com/ar-io/observer/reports/current</code></pre></div>
+<h2>Ağa Katılma</h2>
+<p>Node&#x27;u çalıştırmak otomatik kayıt yapmaz. DNS, HTTPS, veri erişimi ve observer çalıştıktan sonra <code>AR_IO_WALLET</code> ile aynı operatör adresini kullanarak <a href="https://gateways.ar.io" target="_blank" rel="noopener noreferrer">gateways.ar.io</a> üzerinden kayıt olun.</p>
+<p>Mainnet kaydı; herkese açık FQDN, benzersiz observer adresi, gateway properties işlem kimliği, en az 20.000 ARIO operatör stake&#x27;i ve ücretler için SOL gerektirir.</p>
+<p><code>docker compose down -v</code> kullanmayın; indeks ve önbellek verilerini barındıran volume&#x27;ları silebilir.</p>
+<h2>Resmî Kaynaklar</h2>
+<ul><li><a href="https://docs.ar.io/build/run-a-gateway/quick-start" target="_blank" rel="noopener noreferrer">Kurulum ve Yapılandırma</a></li><li><a href="https://docs.ar.io/build/run-a-gateway/manage/solana-migration/" target="_blank" rel="noopener noreferrer">Operatörler için Solana Geçişi</a></li><li><a href="https://docs.ar.io/build/run-a-gateway/join-the-network" target="_blank" rel="noopener noreferrer">Ağa Katılma</a></li><li><a href="https://github.com/ar-io/ar-io-node" target="_blank" rel="noopener noreferrer">Resmî ar-io-node deposu</a></li></ul>
         </div>
       </article>
 

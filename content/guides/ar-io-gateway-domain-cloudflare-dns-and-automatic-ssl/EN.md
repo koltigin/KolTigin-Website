@@ -101,6 +101,8 @@ The expected mode and owner are `600 root:root`.
 
 ## 5. Request the wildcard certificate
 
+If you already have a certificate for this hostname issued with `--manual`, skip the issuance command and use step 6 to migrate its existing renewal settings.
+
 Wildcard certificates require DNS-01 validation. Request both the main hostname and the wildcard name:
 
 ```bash
@@ -133,10 +135,13 @@ A certificate issued with Certbot's `--manual` authenticator cannot renew unatte
 
 ```bash
 certbot certificates
-sed -n '1,160p' /etc/letsencrypt/renewal/ario.example.com.conf
+certbot --version
+certbot plugins
+grep -E '^[[:space:]]*authenticator[[:space:]]*=' \
+  /etc/letsencrypt/renewal/ario.example.com.conf
 ```
 
-If your Certbot version supports it, update the existing certificate lineage with:
+If it reports `authenticator = manual`, Certbot is at least 2.3.0, and `dns-cloudflare` is listed, update the existing certificate’s renewal settings:
 
 ```bash
 certbot reconfigure --cert-name ario.example.com \
@@ -144,6 +149,8 @@ certbot reconfigure --cert-name ario.example.com \
   --dns-cloudflare-credentials /root/.secrets/certbot/cloudflare.ini \
   --dns-cloudflare-propagation-seconds 60
 ```
+
+Certbot validates the settings against Let’s Encrypt staging and saves them after a successful test. The live certificate remains in place.
 
 If `reconfigure` is unavailable or the existing renewal configuration needs to be replaced, request the same certificate once with the Cloudflare plugin:
 
@@ -200,7 +207,7 @@ The expected result is `Exit code: 0`.
 Then test the complete path without issuing a production certificate:
 
 ```bash
-certbot renew --dry-run --run-deploy-hooks
+certbot renew --cert-name ario.example.com --dry-run --run-deploy-hooks
 ```
 
 Successful output includes a simulated renewal for both names and a line similar to:
@@ -220,6 +227,6 @@ Congratulations, all simulated renewals succeeded:
 * The renewal file uses `authenticator = dns-cloudflare`.
 * `certbot.timer` is enabled and active.
 * The Nginx deploy hook is executable.
-* `certbot renew --dry-run --run-deploy-hooks` completes successfully.
+* `certbot renew --cert-name ario.example.com --dry-run --run-deploy-hooks` completes successfully.
 
 After these checks pass, the AR.IO gateway uses your domain without a separate shared-hosting service, and its certificate renews without manual DNS changes.

@@ -31,7 +31,7 @@
   <link rel="icon" href="/assets/images/common/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="shortcut icon" href="/assets/images/common/favicon-32.png" type="image/png">
   <link rel="apple-touch-icon" href="/assets/images/common/apple-touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="/assets/css/style.css?v=prod34">
+  <link rel="stylesheet" href="/assets/css/style.css?v=prod35">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -309,7 +309,7 @@ Value: YOUR_SERVER_IP</code></pre></div>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>nslookup redbelly.example.com</code></pre></div>
 <h3>Gerekli Portlar</h3>
 <p>Firewall üzerinde aşağıdaki portların açık olduğundan emin olun:</p>
-<p>| Port | Protokol | Kullanım | | :--- | :--- | :--- | | 22 | TCP | SSH | | 80 | TCP | Let&#x27;s Encrypt / Certbot | | 1888 | TCP | Consensus | | 1111 | TCP | Recovery | | 6540 | UDP | Status Server |</p>
+<div class="guide-table-wrap"><table><thead><tr><th scope="col">Port</th><th scope="col">Protokol</th><th scope="col">Kullanım</th></tr></thead><tbody><tr><td>22</td><td>TCP</td><td>SSH</td></tr><tr><td>80</td><td>TCP</td><td>Let&#x27;s Encrypt / Certbot</td></tr><tr><td>1888</td><td>TCP</td><td>Consensus</td></tr><tr><td>1111</td><td>TCP</td><td>Recovery</td></tr><tr><td>6540</td><td>UDP</td><td>Status Server</td></tr></tbody></table></div>
 <p>UFW kullanıyorsanız:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>sudo ufw allow 22/tcp
 sudo ufw allow 80/tcp
@@ -461,9 +461,9 @@ sudo ufw allow 6540/udp</code></pre></div>
   <script src="/assets/js/last-update.js?v=prod1"></script>
   <script src="/assets/js/share-actions.js?v=prod5"></script>
   <script src="/assets/js/content-order.js?v=prod1"></script>
-  <script src="/assets/js/blog-parser.js?v=prod21"></script>
+  <script src="/assets/js/blog-parser.js?v=prod22"></script>
   <script src="/assets/js/projects-parser.js?v=prod14"></script>
-  <script src="/assets/js/guide-markdown.js?v=prod7"></script>
+  <script src="/assets/js/guide-markdown.js?v=prod9"></script>
   <script src="/assets/js/guides-parser.js?v=prod23"></script>
   <script src="/assets/js/videos-parser-new.js?v=prod4"></script>
   <script src="/assets/js/resume-parser.js?v=prod2"></script>

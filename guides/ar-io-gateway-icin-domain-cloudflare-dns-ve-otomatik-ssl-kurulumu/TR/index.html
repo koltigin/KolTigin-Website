@@ -31,7 +31,7 @@
   <link rel="icon" href="/assets/images/common/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="shortcut icon" href="/assets/images/common/favicon-32.png" type="image/png">
   <link rel="apple-touch-icon" href="/assets/images/common/apple-touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="/assets/css/style.css?v=prod34">
+  <link rel="stylesheet" href="/assets/css/style.css?v=prod35">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -310,7 +310,7 @@
 <p>Eski DNS sağlayıcısına ait DS kaydı registrar panelinde duruyorsa, nameserver değişiminden önce kaldırın. Cloudflare Active olduktan sonra Cloudflare&#x27;ın DNSSEC bölümünü etkinleştirin ve verdiği DS bilgisini registrar paneline ekleyin. Eski DS kaydını bırakmak alan adının hiç çözümlenememesine neden olabilir.</p>
 <h2>3. AR.IO gateway DNS kayıtlarını oluşturun</h2>
 <p>Cloudflare → DNS → Records bölümünde aşağıdaki kayıtları ekleyin. <code>SUNUCU_IPV4</code> yerine Ubuntu sunucunuzun genel IP adresini yazın.</p>
-<p>| Tür | Ad | Hedef | Proxy durumu | |---|---|---|---| | A | <code>ario</code> | <code>SUNUCU_IPV4</code> | DNS only | | A | <code>*.ario</code> | <code>SUNUCU_IPV4</code> | DNS only | | AAAA | <code>ario</code> | <code>SUNUCU_IPV6</code> | DNS only — yalnız IPv6 gerçekten çalışıyorsa | | AAAA | <code>*.ario</code> | <code>SUNUCU_IPV6</code> | DNS only — yalnız IPv6 gerçekten çalışıyorsa |</p>
+<div class="guide-table-wrap"><table><thead><tr><th scope="col">Tür</th><th scope="col">Ad</th><th scope="col">Hedef</th><th scope="col">Proxy durumu</th></tr></thead><tbody><tr><td>A</td><td><code>ario</code></td><td><code>SUNUCU_IPV4</code></td><td>DNS only</td></tr><tr><td>A</td><td><code>*.ario</code></td><td><code>SUNUCU_IPV4</code></td><td>DNS only</td></tr><tr><td>AAAA</td><td><code>ario</code></td><td><code>SUNUCU_IPV6</code></td><td>DNS only — yalnız IPv6 gerçekten çalışıyorsa</td></tr><tr><td>AAAA</td><td><code>*.ario</code></td><td><code>SUNUCU_IPV6</code></td><td>DNS only — yalnız IPv6 gerçekten çalışıyorsa</td></tr></tbody></table></div>
 <p>Bu örnekte sonuç <code>ario.ornekalanadi.com</code> ve tüm alt alan adlarının (<code>x.ario.ornekalanadi.com</code>) aynı sunucuya yönlenmesidir.</p>
 <p>Başlangıçta kayıtları <strong>DNS only</strong> (gri bulut) bırakın. Böylece bağlantı doğrudan Nginx/sunucunuza gelir ve AR.IO gateway davranışını ek proxy katmanı olmadan doğrularsınız. Cloudflare proxy&#x27;sini daha sonra, yalnız HTTP(S) trafiği ve uygulama uyumluluğu test edildiyse açabilirsiniz.</p>
 <p>E-posta kayıtları için Cloudflare proxy kullanılmaz: MX ve ilgili e-posta hedefleri DNS only kalmalıdır.</p>
@@ -379,9 +379,9 @@ certbot renew --dry-run --run-deploy-hooks</code></pre></div>
   <script src="/assets/js/last-update.js?v=prod1"></script>
   <script src="/assets/js/share-actions.js?v=prod5"></script>
   <script src="/assets/js/content-order.js?v=prod1"></script>
-  <script src="/assets/js/blog-parser.js?v=prod21"></script>
+  <script src="/assets/js/blog-parser.js?v=prod22"></script>
   <script src="/assets/js/projects-parser.js?v=prod14"></script>
-  <script src="/assets/js/guide-markdown.js?v=prod7"></script>
+  <script src="/assets/js/guide-markdown.js?v=prod9"></script>
   <script src="/assets/js/guides-parser.js?v=prod23"></script>
   <script src="/assets/js/videos-parser-new.js?v=prod4"></script>
   <script src="/assets/js/resume-parser.js?v=prod2"></script>

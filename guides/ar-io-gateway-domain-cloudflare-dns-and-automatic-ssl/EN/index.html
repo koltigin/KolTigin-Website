@@ -31,7 +31,7 @@
   <link rel="icon" href="/assets/images/common/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="shortcut icon" href="/assets/images/common/favicon-32.png" type="image/png">
   <link rel="apple-touch-icon" href="/assets/images/common/apple-touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="/assets/css/style.css?v=prod34">
+  <link rel="stylesheet" href="/assets/css/style.css?v=prod35">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -312,7 +312,7 @@
 <p>Leaving an old DS record in place can make the domain fail to resolve.</p>
 <h2>3. Create the AR.IO gateway records</h2>
 <p>In Cloudflare → DNS → Records, add the following records. Replace <code>SERVER_IPV4</code> with your server&#x27;s public IPv4 address.</p>
-<p>| Type | Name | Target | Proxy status | |---|---|---|---| | A | <code>ario</code> | <code>SERVER_IPV4</code> | DNS only | | A | <code>*.ario</code> | <code>SERVER_IPV4</code> | DNS only | | AAAA | <code>ario</code> | <code>SERVER_IPV6</code> | DNS only, if IPv6 works on the server | | AAAA | <code>*.ario</code> | <code>SERVER_IPV6</code> | DNS only, if IPv6 works on the server |</p>
+<div class="guide-table-wrap"><table><thead><tr><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Target</th><th scope="col">Proxy status</th></tr></thead><tbody><tr><td>A</td><td><code>ario</code></td><td><code>SERVER_IPV4</code></td><td>DNS only</td></tr><tr><td>A</td><td><code>*.ario</code></td><td><code>SERVER_IPV4</code></td><td>DNS only</td></tr><tr><td>AAAA</td><td><code>ario</code></td><td><code>SERVER_IPV6</code></td><td>DNS only, if IPv6 works on the server</td></tr><tr><td>AAAA</td><td><code>*.ario</code></td><td><code>SERVER_IPV6</code></td><td>DNS only, if IPv6 works on the server</td></tr></tbody></table></div>
 <p>For <code>example.com</code>, these records serve <code>ario.example.com</code> and wildcard names such as <code>node.ario.example.com</code>.</p>
 <p>Start with <strong>DNS only</strong> (the grey cloud). Clients then connect directly to Nginx on your server, which avoids adding a Cloudflare proxy layer while you validate the gateway. Turn on the orange cloud later only after testing HTTPS traffic, origin TLS mode, and the gateway&#x27;s behavior through Cloudflare.</p>
 <p>Do not proxy email records. MX records and their email-service targets must stay DNS only.</p>
@@ -409,9 +409,9 @@ echo &quot;Exit code: $?&quot;</code></pre></div>
   <script src="/assets/js/last-update.js?v=prod1"></script>
   <script src="/assets/js/share-actions.js?v=prod5"></script>
   <script src="/assets/js/content-order.js?v=prod1"></script>
-  <script src="/assets/js/blog-parser.js?v=prod21"></script>
+  <script src="/assets/js/blog-parser.js?v=prod22"></script>
   <script src="/assets/js/projects-parser.js?v=prod14"></script>
-  <script src="/assets/js/guide-markdown.js?v=prod7"></script>
+  <script src="/assets/js/guide-markdown.js?v=prod9"></script>
   <script src="/assets/js/guides-parser.js?v=prod23"></script>
   <script src="/assets/js/videos-parser-new.js?v=prod4"></script>
   <script src="/assets/js/resume-parser.js?v=prod2"></script>

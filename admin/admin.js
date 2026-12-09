@@ -749,7 +749,12 @@
     `;
   }
 
-  function renderDashboard() {
+  function renderDashboard(projectPack, guidePack) {
+    const projects = projectPack?.projects;
+    const guides = guidePack?.guides;
+    const countLabel = (items) => Array.isArray(items)
+      ? escapeHtml(t('dash.onDisk', { n: items.length }))
+      : '—';
     const counts = { videos: (state.content.videos || []).length };
     writingKindIds().forEach((kind) => { counts[kind] = (state.content[kind] || []).length; });
     app.innerHTML = layout(t('nav.dashboard'), `
@@ -770,11 +775,15 @@
         </a>
         <a class="dash-card" href="#/projects">
           <h2>${escapeHtml(t('nav.projects'))}</h2>
-          <p>${escapeHtml(t('dash.quickEdit'))}</p>
+          <span class="count">${countLabel(projects)}</span>
+          ${Array.isArray(projects) ? (projectPack.categories || []).map((category) => {
+            const label = category.label?.[uiLang()] || category.label?.en || category.id;
+            return `<p>${escapeHtml(label)}: ${projects.filter((project) => project.category === category.id).length}</p>`;
+          }).join('') : ''}
         </a>
         <a class="dash-card" href="#/guides">
           <h2>${escapeHtml(t('nav.guides'))}</h2>
-          <p>${escapeHtml(t('dash.quickEdit'))}</p>
+          <span class="count">${countLabel(guides)}</span>
         </a>
         <a class="dash-card" href="#/scripts">
           <h2>${escapeHtml(t('nav.scripts'))}</h2>
@@ -960,6 +969,7 @@
       ${mdButton('hr', t('md.hr'))}
       ${mdButton('code', t('md.code'))}
       ${mdButton('codeblock', t('md.codeBlock'))}
+      ${mdButton('table', t('md.table'))}
       <button type="button" data-writing-image title="${escapeHtml(t('md.addImage'))}" aria-label="${escapeHtml(t('md.addImage'))}">${escapeHtml(t('md.addImage'))}</button>
     </div>`;
   }
@@ -2406,7 +2416,15 @@
 
     try {
       if (page === 'login') { renderLogin(); return; }
-      if (page === 'dashboard') { renderDashboard(); return; }
+      if (page === 'dashboard') {
+        renderDashboard();
+        const [projects, guides] = await Promise.allSettled([
+          api('/admin/api/projects'),
+          api('/admin/api/guides')
+        ]);
+        if (route().parts[0] === 'dashboard') renderDashboard(projects.value, guides.value);
+        return;
+      }
       if (page === 'writings' || page === 'articles' || page === 'notes' || page === 'social') {
         if (page !== 'writings') state.writingsFilter = page;
         renderWritingsList();

@@ -213,6 +213,7 @@
       ${mdBtn('hr', t('md.hr'))}
       ${mdBtn('code', t('md.code'))}
       ${mdBtn('codeblock', t('md.codeBlock'))}
+      ${mdBtn('table', t('md.table'))}
       <button type="button" data-guide-image title="${esc(t('md.addImage'))}" aria-label="${esc(t('md.addImage'))}">${esc(t('md.addImage'))}</button>
     </div>`;
   }

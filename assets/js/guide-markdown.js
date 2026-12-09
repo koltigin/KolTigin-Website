@@ -79,6 +79,30 @@ window.KolTiginGuideMarkdown = {
     `;
   },
 
+  readTable(lines, index, inline) {
+    const tableCells = (line) => line.trim().replace(/^\||(?<!\\)\|$/g, '')
+      .split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, '|'));
+    const tableStart = (index) => {
+      if (!lines[index]?.includes('|') || !lines[index + 1]) return false;
+      const columns = tableCells(lines[index + 1]);
+      return columns.length === tableCells(lines[index]).length &&
+        columns.every((column) => /^:?-{3,}:?$/.test(column));
+    };
+    if (!tableStart(index)) return null;
+      const headers = tableCells(lines[index]);
+      const head = headers.map((cell) =>
+        `<th scope="col">${inline(cell)}</th>`).join('');
+      const rows = [];
+      let i = index + 2;
+      while (i < lines.length && /^\s*\|/.test(lines[i])) {
+        const cells = tableCells(lines[i]);
+        rows.push(`<tr>${headers.map((_, column) =>
+          `<td>${inline(cells[column] || '')}</td>`).join('')}</tr>`);
+        i += 1;
+      }
+      return { next: i, html: `<div class="guide-table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` };
+  },
+
   render(markdown, options) {
     const guideId = (options && options.guideId) || '';
     const copyLabel = (options && options.copyLabel) || 'Copy';
@@ -142,6 +166,12 @@ window.KolTiginGuideMarkdown = {
         continue;
       }
       const paragraph = [];
+      const table = this.readTable(lines, i, (cell) => this.parseInline(cell, guideId));
+      if (table) {
+        html.push(table.html);
+        i = table.next;
+        continue;
+      }
       while (
         i < lines.length &&
         lines[i].trim() &&

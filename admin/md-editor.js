@@ -138,6 +138,10 @@
     if (cmd === 'ol') return prefixLines(textarea, '1. ');
     if (cmd === 'quote') return prefixLines(textarea, '> ');
     if (cmd === 'code') return wrapSelection(textarea, '`');
+    if (cmd === 'table') {
+      const start = textarea.selectionStart + 4;
+      return insertSnippet(textarea, '\n\n| Column 1 | Column 2 |\n| --- | --- |\n|  |  |\n\n', start, start + 'Column 1'.length);
+    }
     if (cmd === 'hr') {
       const start = textarea.selectionStart;
       return insertSnippet(textarea, '\n---\n', start + 5, start + 5);

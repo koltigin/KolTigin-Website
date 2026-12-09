@@ -396,6 +396,18 @@ def parse_inline_markdown(text: str) -> str:
 
 def markdown_to_html(markdown: str, *, copy_label: str = "Copy") -> str:
     lines = str(markdown or "").replace("\r\n", "\n").split("\n")
+
+    def table_cells(line: str) -> list[str]:
+        line = re.sub(r"^\||(?<!\\)\|$", "", line.strip())
+        return [cell.strip().replace(r"\|", "|") for cell in re.split(r"(?<!\\)\|", line)]
+
+    def table_start(index: int) -> bool:
+        if index + 1 >= len(lines) or "|" not in lines[index]:
+            return False
+        columns = table_cells(lines[index + 1])
+        return len(columns) == len(table_cells(lines[index])) and all(
+            re.fullmatch(r":?-{3,}:?", column) for column in columns
+        )
     out: list[str] = []
     i = 0
     copy = html.escape(copy_label)
@@ -455,9 +467,25 @@ def markdown_to_html(markdown: str, *, copy_label: str = "Copy") -> str:
             i += 1
             continue
         para: list[str] = []
+        if table_start(i):
+            headers = table_cells(line)
+            head = "".join(f'<th scope="col">{parse_inline_markdown(cell)}</th>' for cell in headers)
+            rows = []
+            i += 2
+            while i < len(lines) and lines[i].lstrip().startswith("|"):
+                cells = table_cells(lines[i])
+                cells = (cells + [""] * len(headers))[:len(headers)]
+                rows.append("<tr>" + "".join(f"<td>{parse_inline_markdown(cell)}</td>" for cell in cells) + "</tr>")
+                i += 1
+            out.append(
+                f'<div class="guide-table-wrap"><table><thead><tr>{head}</tr></thead>'
+                f"<tbody>{''.join(rows)}</tbody></table></div>"
+            )
+            continue
         while (
             i < len(lines)
             and lines[i].strip()
+            and not table_start(i)
             and not re.match(r"^#{1,6} ", lines[i])
             and not re.match(r"^```", lines[i])
             and not re.match(r"^>\s?", lines[i])

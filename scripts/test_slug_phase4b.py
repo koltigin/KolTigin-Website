@@ -42,9 +42,9 @@ PHASE4B_SCRIPT_MARKERS = {
     "assets/js/url-map.js": "phase4b",
     "assets/js/site.js": "prod15",
     "assets/js/share-actions.js": "prod5",
-    "assets/js/blog-parser.js": "prod21",
+    "assets/js/blog-parser.js": "prod22",
     "assets/js/projects-parser.js": "prod14",
-    "assets/js/guide-markdown.js": "prod7",
+    "assets/js/guide-markdown.js": "prod9",
     "assets/js/guides-parser.js": "prod23",
 }
 

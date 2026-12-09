@@ -327,6 +327,12 @@ class BlogParser {
       }
 
       const paragraph = [];
+      const table = window.KolTiginGuideMarkdown?.readTable(lines, i, (cell) => this.parseInline(cell));
+      if (table) {
+        html.push(table.html);
+        i = table.next;
+        continue;
+      }
       while (
         i < lines.length &&
         lines[i].trim() &&

@@ -4041,6 +4041,25 @@ article.guide-page.active > header .article-title {
   color: var(--light-gray-70);
 }
 
+.guide-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 1em 0;
+}
+
+.guide-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.guide-table-wrap th,
+.guide-table-wrap td {
+  padding: 0.55em 0.75em;
+  border: 1px solid currentColor;
+  text-align: start;
+  vertical-align: top;
+}
+
 .guide-body {
   max-width: 100%;
 }

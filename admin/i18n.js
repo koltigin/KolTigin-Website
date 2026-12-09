@@ -39,6 +39,7 @@ window.ADMIN_I18N = {
       quote: 'Quote',
       code: 'Code',
       codeBlock: 'Code block',
+      table: 'Table',
       hr: 'HR',
       addImage: 'Add image'
     },
@@ -375,6 +376,7 @@ window.ADMIN_I18N = {
       quote: 'Alıntı',
       code: 'Kod',
       codeBlock: 'Kod bloğu',
+      table: 'Tablo',
       hr: 'Çizgi',
       addImage: 'Görsel ekle'
     },

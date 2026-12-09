@@ -327,7 +327,7 @@ nano /root/.secrets/certbot/cloudflare.ini</code></pre></div>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>ini</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>dns_cloudflare_api_token = TOKEN_BURAYA</code></pre></div>
 <p>Dosyayı root dışındaki kullanıcılara kapatın:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>chmod 600 /root/.secrets/certbot/cloudflare.ini</code></pre></div>
-<p>Sertifikayı alın:</p>
+<p>Yeni kurulumda sertifikayı aşağıdaki komutla alın. Aynı alan adı için daha önce <code>--manual</code> ile sertifika aldıysanız bu komutu atlayın. Mevcut sertifikanızı 5. adımın başında Cloudflare DNS doğrulamasına geçirin.</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>certbot certonly \
   --dns-cloudflare \
   --dns-cloudflare-credentials /root/.secrets/certbot/cloudflare.ini \
@@ -340,6 +340,21 @@ ssl_certificate_key /etc/letsencrypt/live/ario.ornekalanadi.com/privkey.pem;</co
 <p>Değişiklikten sonra önce Nginx&#x27;i test edin, sonra yeniden yükleyin:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>nginx -t &amp;&amp; systemctl reload nginx</code></pre></div>
 <h2>5. Yenileme sonrası Nginx&#x27;i otomatik yeniden yükleyin</h2>
+<h3>Mevcut manuel sertifikayı Cloudflare DNS doğrulamasına geçirin</h3>
+<p>Bu bölüm daha önce <code>certbot --manual</code> ile sertifika alanlar içindir. Önce 4. adımda Cloudflare eklentisini ve kimlik dosyasını hazırlayın. Aşağıdaki örneklerde <code>ario.ornekalanadi.com</code> yerine <code>certbot certificates</code> çıktısındaki <strong>Certificate Name</strong> değerini kullanın.</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>certbot --version
+certbot plugins
+certbot certificates
+grep -E &#x27;^[[:space:]]*authenticator[[:space:]]*=&#x27; \
+  /etc/letsencrypt/renewal/ario.ornekalanadi.com.conf</code></pre></div>
+<p>Çıktı <code>authenticator = manual</code> ise, Certbot 2.3.0 veya üzerindeyse ve eklenti listesinde <code>dns-cloudflare</code> görünüyorsa şu komutu çalıştırın:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>certbot reconfigure \
+  --cert-name ario.ornekalanadi.com \
+  --dns-cloudflare \
+  --dns-cloudflare-credentials /root/.secrets/certbot/cloudflare.ini \
+  --dns-cloudflare-propagation-seconds 60</code></pre></div>
+<p>Certbot, Let’s Encrypt test ortamında doğrulama yapar ve başarıdan sonra yeni yenileme yöntemini kaydeder. Mevcut canlı sertifika dosyaları yerinde kalır. Ardından bu adımın sonundaki yenileme testine geçin. <code>reconfigure</code> kullanılamıyorsa <a href="https://eff-certbot.readthedocs.io/en/stable/using.html#modifying-the-renewal-configuration-of-existing-certificates" target="_blank" rel="noopener noreferrer">Certbot’un sürüme göre geçiş adımlarını</a> izleyin.</p>
+<h3>Nginx deploy hook ve yenileme testi</h3>
 <p>Certbot sertifikayı yenilediğinde Nginx&#x27;in yeni dosyaları alması gerekir. Bir deploy hook oluşturun:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>mkdir -p /etc/letsencrypt/renewal-hooks/deploy
 cat &gt; /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh &lt;&lt;&#x27;EOF&#x27;
@@ -357,12 +372,10 @@ systemctl status certbot.timer</code></pre></div>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Kopyala</button></div><pre><code>/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 echo &quot;Exit code: $?&quot;
 
-certbot renew --dry-run --run-deploy-hooks</code></pre></div>
+certbot renew --cert-name ario.ornekalanadi.com --dry-run --run-deploy-hooks</code></pre></div>
 <p>Başarılı kurulumda hook için <code>Exit code: 0</code> görünür; dry-run sonucunda da <code>all simulated renewals succeeded</code> mesajı alınır.</p>
-<h2>6. Eski manual Certbot kurulumlarından geçiş notu</h2>
-<p>Sertifika daha önce <code>--manual</code> yöntemiyle alınmışsa otomatik yenilenmez. Bu durumda yenileme yapılandırmasını <code>dns-cloudflare</code> authenticator&#x27;ına geçirmeniz gerekir. <code>--force-renewal</code> yalnızca bu tür geçiş veya onarım durumlarında kullanılmalıdır; rutin bakım adımı değildir ve gereksiz kullanımı Let&#x27;s Encrypt oran sınırlarına takılabilir.</p>
-<h2>7. Son kontrol listesi</h2>
-<ul><li>Cloudflare zone durumu Active.</li><li><code>ario</code> ve <code>*.ario</code> kayıtları doğru IP&#x27;ye, DNS only olarak çözülüyor.</li><li><code>cloudflare.ini</code> dosyasının izni <code>600</code>.</li><li>Nginx <code>nginx -t</code> testinden geçiyor.</li><li><code>certbot.timer</code> etkin.</li><li><code>certbot renew --dry-run --run-deploy-hooks</code> başarıyla tamamlanıyor.</li></ul>
+<h2>6. Son kontrol listesi</h2>
+<ul><li>Cloudflare zone durumu Active.</li><li><code>ario</code> ve <code>*.ario</code> kayıtları doğru IP&#x27;ye, DNS only olarak çözülüyor.</li><li><code>cloudflare.ini</code> dosyasının izni <code>600</code>.</li><li>Nginx <code>nginx -t</code> testinden geçiyor.</li><li><code>certbot.timer</code> etkin.</li><li><code>certbot renew --cert-name ario.ornekalanadi.com --dry-run --run-deploy-hooks</code> başarıyla tamamlanıyor.</li></ul>
 <p>Bu kontroller tamamlandığında domain, mevcut AR.IO gateway sunucunuza yönlenir; ek bir shared hosting hizmetine ihtiyaç kalmaz ve SSL yenilemesi otomatik yürür.</p>
         </div>
       </article>

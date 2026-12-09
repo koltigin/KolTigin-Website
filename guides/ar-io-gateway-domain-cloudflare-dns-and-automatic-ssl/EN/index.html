@@ -332,6 +332,7 @@ nano /root/.secrets/certbot/cloudflare.ini</code></pre></div>
 stat -c &#x27;%a %U:%G %n&#x27; /root/.secrets/certbot/cloudflare.ini</code></pre></div>
 <p>The expected mode and owner are <code>600 root:root</code>.</p>
 <h2>5. Request the wildcard certificate</h2>
+<p>If you already have a certificate for this hostname issued with <code>--manual</code>, skip the issuance command and use step 6 to migrate its existing renewal settings.</p>
 <p>Wildcard certificates require DNS-01 validation. Request both the main hostname and the wildcard name:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>certbot certonly \
   --dns-cloudflare \
@@ -348,12 +349,16 @@ ssl_certificate_key /etc/letsencrypt/live/ario.example.com/privkey.pem;</code></
 <h2>6. Change an existing manual certificate to Cloudflare DNS validation</h2>
 <p>A certificate issued with Certbot&#x27;s <code>--manual</code> authenticator cannot renew unattended unless manual hooks were configured. Inspect the current setup first:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>certbot certificates
-sed -n &#x27;1,160p&#x27; /etc/letsencrypt/renewal/ario.example.com.conf</code></pre></div>
-<p>If your Certbot version supports it, update the existing certificate lineage with:</p>
+certbot --version
+certbot plugins
+grep -E &#x27;^[[:space:]]*authenticator[[:space:]]*=&#x27; \
+  /etc/letsencrypt/renewal/ario.example.com.conf</code></pre></div>
+<p>If it reports <code>authenticator = manual</code>, Certbot is at least 2.3.0, and <code>dns-cloudflare</code> is listed, update the existing certificate’s renewal settings:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>certbot reconfigure --cert-name ario.example.com \
   --dns-cloudflare \
   --dns-cloudflare-credentials /root/.secrets/certbot/cloudflare.ini \
   --dns-cloudflare-propagation-seconds 60</code></pre></div>
+<p>Certbot validates the settings against Let’s Encrypt staging and saves them after a successful test. The live certificate remains in place.</p>
 <p>If <code>reconfigure</code> is unavailable or the existing renewal configuration needs to be replaced, request the same certificate once with the Cloudflare plugin:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>certbot certonly \
   --cert-name ario.example.com \
@@ -386,13 +391,13 @@ systemctl list-timers certbot.timer</code></pre></div>
 echo &quot;Exit code: $?&quot;</code></pre></div>
 <p>The expected result is <code>Exit code: 0</code>.</p>
 <p>Then test the complete path without issuing a production certificate:</p>
-<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>certbot renew --dry-run --run-deploy-hooks</code></pre></div>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>certbot renew --cert-name ario.example.com --dry-run --run-deploy-hooks</code></pre></div>
 <p>Successful output includes a simulated renewal for both names and a line similar to:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>Congratulations, all simulated renewals succeeded:
   /etc/letsencrypt/live/ario.example.com/fullchain.pem (success)</code></pre></div>
 <p><code>--run-deploy-hooks</code> also runs the Nginx hook during the dry run. The test therefore covers the Cloudflare token, DNS-01 validation, simulated certificate renewal, Nginx configuration test, and reload.</p>
 <h2>9. Checklist</h2>
-<ul><li>The Cloudflare zone is Active.</li><li><code>ario</code> and <code>*.ario</code> resolve to the correct server and are DNS only.</li><li>The credentials file is root-owned with mode <code>600</code>.</li><li>The renewal file uses <code>authenticator = dns-cloudflare</code>.</li><li><code>certbot.timer</code> is enabled and active.</li><li>The Nginx deploy hook is executable.</li><li><code>certbot renew --dry-run --run-deploy-hooks</code> completes successfully.</li></ul>
+<ul><li>The Cloudflare zone is Active.</li><li><code>ario</code> and <code>*.ario</code> resolve to the correct server and are DNS only.</li><li>The credentials file is root-owned with mode <code>600</code>.</li><li>The renewal file uses <code>authenticator = dns-cloudflare</code>.</li><li><code>certbot.timer</code> is enabled and active.</li><li>The Nginx deploy hook is executable.</li><li><code>certbot renew --cert-name ario.example.com --dry-run --run-deploy-hooks</code> completes successfully.</li></ul>
 <p>After these checks pass, the AR.IO gateway uses your domain without a separate shared-hosting service, and its certificate renews without manual DNS changes.</p>
         </div>
       </article>

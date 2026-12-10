@@ -390,6 +390,63 @@ sudo systemctl reload nginx
 
 Gerçek problem AR.IO core container'ın çalışmamasıysa Nginx'i tekrar tekrar restart etmek sorunu çözmez.
 
+## ArNS gözleminde 502 hatası: Nginx yanıt başlığı çok büyük
+
+Gateway sağlık kontrolü başarılı olsa bile bazı ArNS adları açılmayabilir ve Network Portal'daki **Observe** testi başarısız olabilir. Bu durumun bir nedeni, Nginx'in gateway'den gelen yanıt başlığını mevcut tamponuna sığdıramamasıdır.
+
+### Sorunu doğrulayın
+
+Sunucunuzda Nginx hata kayıtlarını kontrol edin:
+
+```bash
+sudo tail -n 100 /var/log/nginx/error.log
+```
+
+İlgili istek için aşağıdaki mesajı görüyorsanız bu çözüm uygulanabilir:
+
+```text
+upstream sent too big header while reading response header from upstream
+```
+
+**Not:** Her 502 hatasının nedeni bu değildir. Örneğin `no live upstreams` farklı bir bağlantı sorunudur ve aşağıdaki değişiklikle çözüldüğü varsayılmamalıdır.
+
+### Çözüm
+
+Önce gateway'iniz için kullanılan Nginx yapılandırma dosyasını bulun:
+
+```bash
+sudo nginx -T 2>/dev/null | grep -n -C 8 -E 'server_name|proxy_pass|proxy_buffer'
+```
+
+Gateway alan adınıza ait `server` bloğundaki, gateway'e yönlendiren `location` bölümünü bulun. Dosyayı değiştirmeden önce yedeğini alın. Aşağıdaki örnek yolu kendi yapılandırma dosyanızın yoluyla değiştirin:
+
+```bash
+sudo cp -a /etc/nginx/conf.d/GATEWAY.conf /etc/nginx/conf.d/GATEWAY.conf.backup
+sudo nano /etc/nginx/conf.d/GATEWAY.conf
+```
+
+İlgili `location` bloğuna aşağıdaki üç satırı ekleyin; mevcut `proxy_pass` ve diğer satırları koruyun. Aynı direktifler zaten varsa yeni kopyalar eklemek yerine mevcut değerleri kontrol edin.
+
+```nginx
+proxy_buffer_size 128k;
+proxy_buffers 4 128k;
+proxy_busy_buffers_size 256k;
+```
+
+Dosyayı kaydedin, yapılandırmayı doğrulayın ve yalnızca test başarılıysa Nginx'i yeniden yükleyin:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Test hata verirse Nginx'i yeniden yüklemeyin. Hata mesajını inceleyin; gerekirse yedeklediğiniz yapılandırmayı geri yükleyip tekrar test edin.
+
+### Sonucu kontrol edin
+
+Network Portal'da gateway sayfanızdaki **Observe → Run Observation** testini tekrar çalıştırın. Daha önce başarısız olan ArNS adının ve genel değerlendirmenin **Passed** olduğunu kontrol edin.
+
+Bu manuel test, ağın tüm denetimlerini kapsamaz. Ağdaki epoch sonuçlarını ve Nginx kayıtlarını izlemeye devam edin.
+
 ## Domainde 404 veya Nginx Hatası
 
 Önce Nginx'i test edin:

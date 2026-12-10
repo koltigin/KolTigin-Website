@@ -386,6 +386,63 @@ sudo systemctl reload nginx
 
 Do not repeatedly restart Nginx if the actual problem is that the AR.IO core container is not running.
 
+## ArNS observation fails with 502: Nginx response header too large
+
+Some ArNS names may fail to load and the Network Portal **Observe** test may fail even when the gateway health check passes. One possible cause is that the gateway's response header does not fit in Nginx's configured buffer.
+
+### Confirm the issue
+
+Check the Nginx error log on your server:
+
+```bash
+sudo tail -n 100 /var/log/nginx/error.log
+```
+
+This fix may apply if the affected request has the following error:
+
+```text
+upstream sent too big header while reading response header from upstream
+```
+
+**Note:** Not every 502 has this cause. For example, `no live upstreams` indicates a separate connectivity problem and should not be assumed fixed by the change below.
+
+### Fix
+
+First, locate the Nginx configuration used by your gateway:
+
+```bash
+sudo nginx -T 2>/dev/null | grep -n -C 8 -E 'server_name|proxy_pass|proxy_buffer'
+```
+
+Find the `location` block that forwards requests to the gateway in the `server` block for your domain. Back up the file before editing it. Replace the example path below with your actual configuration file:
+
+```bash
+sudo cp -a /etc/nginx/conf.d/GATEWAY.conf /etc/nginx/conf.d/GATEWAY.conf.backup
+sudo nano /etc/nginx/conf.d/GATEWAY.conf
+```
+
+Add these three directives inside the relevant `location` block, retaining the existing `proxy_pass` and other settings. If the directives already exist, review their existing values instead of adding duplicates.
+
+```nginx
+proxy_buffer_size 128k;
+proxy_buffers 4 128k;
+proxy_busy_buffers_size 256k;
+```
+
+Save the file, validate the configuration, and reload Nginx only if the test succeeds:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+If the test fails, do not reload Nginx. Review the error and, if necessary, restore the backup and test again.
+
+### Verify the result
+
+In the Network Portal, open your gateway and run **Observe → Run Observation** again. Check that the previously failing ArNS name and the overall assessment show **Passed**.
+
+This manual test does not cover every network check. Continue monitoring network epoch results and the Nginx logs.
+
 ## 404 or Nginx Error on the Domain
 
 First test Nginx:

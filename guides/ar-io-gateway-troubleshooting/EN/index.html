@@ -429,6 +429,30 @@ sudo docker compose ps</code></pre></div>
 <p>If valid:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>sudo systemctl reload nginx</code></pre></div>
 <p>Do not repeatedly restart Nginx if the actual problem is that the AR.IO core container is not running.</p>
+<h2>ArNS observation fails with 502: Nginx response header too large</h2>
+<p>Some ArNS names may fail to load and the Network Portal <strong>Observe</strong> test may fail even when the gateway health check passes. One possible cause is that the gateway&#x27;s response header does not fit in Nginx&#x27;s configured buffer.</p>
+<h3>Confirm the issue</h3>
+<p>Check the Nginx error log on your server:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>sudo tail -n 100 /var/log/nginx/error.log</code></pre></div>
+<p>This fix may apply if the affected request has the following error:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>text</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>upstream sent too big header while reading response header from upstream</code></pre></div>
+<p><strong>Note:</strong> Not every 502 has this cause. For example, <code>no live upstreams</code> indicates a separate connectivity problem and should not be assumed fixed by the change below.</p>
+<h3>Fix</h3>
+<p>First, locate the Nginx configuration used by your gateway:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>sudo nginx -T 2&gt;/dev/null | grep -n -C 8 -E &#x27;server_name|proxy_pass|proxy_buffer&#x27;</code></pre></div>
+<p>Find the <code>location</code> block that forwards requests to the gateway in the <code>server</code> block for your domain. Back up the file before editing it. Replace the example path below with your actual configuration file:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>sudo cp -a /etc/nginx/conf.d/GATEWAY.conf /etc/nginx/conf.d/GATEWAY.conf.backup
+sudo nano /etc/nginx/conf.d/GATEWAY.conf</code></pre></div>
+<p>Add these three directives inside the relevant <code>location</code> block, retaining the existing <code>proxy_pass</code> and other settings. If the directives already exist, review their existing values instead of adding duplicates.</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>nginx</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>proxy_buffer_size 128k;
+proxy_buffers 4 128k;
+proxy_busy_buffers_size 256k;</code></pre></div>
+<p>Save the file, validate the configuration, and reload Nginx only if the test succeeds:</p>
+<div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre></div>
+<p>If the test fails, do not reload Nginx. Review the error and, if necessary, restore the backup and test again.</p>
+<h3>Verify the result</h3>
+<p>In the Network Portal, open your gateway and run <strong>Observe → Run Observation</strong> again. Check that the previously failing ArNS name and the overall assessment show <strong>Passed</strong>.</p>
+<p>This manual test does not cover every network check. Continue monitoring network epoch results and the Nginx logs.</p>
 <h2>404 or Nginx Error on the Domain</h2>
 <p>First test Nginx:</p>
 <div class="guide-code-wrap"><div class="guide-code-meta"><span>bash</span><button type="button" class="guide-copy-btn" data-copy-code>Copy</button></div><pre><code>sudo nginx -t</code></pre></div>

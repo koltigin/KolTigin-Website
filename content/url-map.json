@@ -4,6 +4,10 @@
       "en": "digital-university-platform-applications",
       "tr": "dijital-universite-platformu-basvurulari"
     },
+    "announcements/seekase-solana-dapp-store-da-yayinda": {
+      "en": "seekase-is-now-available-on-the-solana-dapp-store",
+      "tr": "seekase-solana-dapp-store-da-yayinda"
+    },
     "articles/2026-08-31-soulmemory": {
       "en": "soulmemory-on-chain-mood-diary",
       "tr": "soulmemory-on-chain-duygu-gunlugu"
@@ -19,9 +23,17 @@
     "notes/2026-08-29-validator-notlari": {
       "en": "being-a-validator-is-more-than-running-a-binary",
       "tr": "validator-olmak-neden-sadece-bir-binary-calistirmak-degildir"
+    },
+    "opinions/abd-de-stablecoin-tartismasi-turkiye-de-bankalarin-dijital-donusumu": {
+      "en": "stablecoin-debate-in-the-us-banks-embrace-digital-assets-in-turkiye",
+      "tr": "abd-de-stablecoin-tartismasi-turkiye-de-bankalarin-dijital-donusumu"
     }
   },
   "guides": {
+    "ar-io-disk-guard": {
+      "en": "ar-io-disk-guard",
+      "tr": "ar-io-disk-guard"
+    },
     "ar-io-gateway-domain-cloudflare-dns-and-automatic-ssl": {
       "en": "ar-io-gateway-domain-cloudflare-dns-and-automatic-ssl",
       "tr": "ar-io-gateway-icin-domain-cloudflare-dns-ve-otomatik-ssl-kurulumu"
@@ -29,6 +41,10 @@
     "ar-io-gateway-installation": {
       "en": "ar-io-gateway-installation",
       "tr": "ar-io-gateway-kurulumu"
+    },
+    "ar-io-gateway-telegram-monitoring-bot-installation-guide": {
+      "en": "ar-io-gateway-telegram-monitoring-bot-installation-guide",
+      "tr": "ar-io-gateway-telegram-izleme-botu-kurulum-rehberi"
     },
     "ar-io-gateway-troubleshooting": {
       "en": "ar-io-gateway-troubleshooting",
@@ -42,6 +58,10 @@
       "en": "aro-network-depin-ubuntu-vps-installation-guide",
       "tr": "aro-network-depin-ubuntu-vps-kurulum-rehberi"
     },
+    "dante-proxy-setup-guide": {
+      "en": "dante-proxy-setup-guide",
+      "tr": "dante-proxy-kurulum-rehberi"
+    },
     "how-to-get-an-arns-domain": {
       "en": "how-to-get-an-arns-domain",
       "tr": "arns-domain-nasil-alinir"
@@ -49,6 +69,10 @@
     "optimai-cli-node-setup-guide-ubuntu-24-04-vps": {
       "en": "optimai-cli-node-setup-guide-ubuntu-24-04-vps",
       "tr": "optimai-cli-node-kurulum-rehberi-ubuntu-24-04-vps"
+    },
+    "optimai-cli-node-telegram-monitoring-bot-installation-guide": {
+      "en": "optimai-cli-node-telegram-monitoring-bot-installation-guide",
+      "tr": "optimai-cli-node-telegram-izleme-botu-kurulum-rehberi"
     },
     "redbelly-mainnet-node-installation-guide": {
       "en": "redbelly-mainnet-node-installation-guide",
@@ -70,13 +94,15 @@
   "legacy": {
     "writingHashes": {
       "announcements/digital-university-platform-applications": "announcements/dijital-universite-platformu-basvurulari",
+      "announcements/seekase-is-now-available-on-the-solana-dapp-store": "announcements/seekase-solana-dapp-store-da-yayinda",
       "articles/soulmemory-on-chain-duygu-gunlugu": "articles/2026-08-31-soulmemory",
       "articles/soulmemory-on-chain-mood-diary": "articles/2026-08-31-soulmemory",
       "articles/clarity-act-all-eyes-on-the-us-senate": "articles/clarity-act-abd-kripto-piyasasinda-gozler-senato-da",
       "notes/node-rehberi-yazarken-dikkat-ettigim-uc-temel-kural": "notes/2025-06-01-turkce-node-rehberi",
       "notes/three-rules-i-follow-when-writing-node-guides": "notes/2025-06-01-turkce-node-rehberi",
       "notes/being-a-validator-is-more-than-running-a-binary": "notes/2026-08-29-validator-notlari",
-      "notes/validator-olmak-neden-sadece-bir-binary-calistirmak-degildir": "notes/2026-08-29-validator-notlari"
+      "notes/validator-olmak-neden-sadece-bir-binary-calistirmak-degildir": "notes/2026-08-29-validator-notlari",
+      "opinions/stablecoin-debate-in-the-us-banks-embrace-digital-assets-in-turkiye": "opinions/abd-de-stablecoin-tartismasi-turkiye-de-bankalarin-dijital-donusumu"
     }
   }
 }

@@ -516,7 +516,9 @@ function initializeVideos() {
   window.videosParser = new VideosParser();
 }
 
-document.addEventListener('DOMContentLoaded', initializeVideos);
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.querySelector('.videos.active')) initializeVideos();
+});
 
 if (window.KolTiginI18n) {
   window.KolTiginI18n.onChange(() => {

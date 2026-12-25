@@ -82,7 +82,7 @@ class AboutParser {
 
     renderAbout() {
         if (!this.aboutData || !this.aboutSection) return;
-        this.aboutSection.querySelectorAll('.about-text, .service, .error-message').forEach((el) => el.remove());
+        this.aboutSection.querySelectorAll('.about-text, .service, .error-message, .seo-static-content').forEach((el) => el.remove());
         const t = window.KolTiginI18n ? window.KolTiginI18n.t.bind(window.KolTiginI18n) : (key, _v, fb) => fb || key;
         const pageTitle = t('pages.about', null, 'About');
         const headerTitle = this.aboutSection.querySelector('header .article-title');
@@ -161,5 +161,5 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 if (window.KolTiginI18n) {
-    window.KolTiginI18n.onChange(() => initializeAbout(true));
+    window.KolTiginI18n.onChange(() => { if (window.aboutParser) initializeAbout(true); });
 }

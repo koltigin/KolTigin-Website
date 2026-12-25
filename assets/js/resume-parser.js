@@ -277,9 +277,9 @@ function initializeResume(force) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  initializeResume();
+  if (document.querySelector('.resume.active')) initializeResume();
 });
 
 if (window.KolTiginI18n) {
-  window.KolTiginI18n.onChange(() => initializeResume(true));
+  window.KolTiginI18n.onChange(() => { if (window.resumeParser) initializeResume(true); });
 }

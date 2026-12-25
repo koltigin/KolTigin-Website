@@ -259,10 +259,12 @@ class ProjectsParser {
     const linksHtml = links.length
       ? `<ul class="project-card-links">${links.map((link) => {
           const isGuide = Boolean(link.guide);
-          const isInternal = !isGuide && typeof link.url === 'string' && link.url.startsWith('#');
+          const legacyWriting = !isGuide && /^#\/yazilar\/([a-z0-9-]+)\/([^/]+)$/.exec(link.url || '');
+          const writingHref = legacyWriting && window.KolTiginUrlMap?.resolveWriting(legacyWriting[1], legacyWriting[2], this.currentLang());
+          const isInternal = !isGuide && (Boolean(writingHref) || (typeof link.url === 'string' && link.url.startsWith('#')));
           const href = isGuide
             ? this.escapeHtml(this.guideShareHref(link.guide))
-            : this.escapeHtml(link.url);
+            : this.escapeHtml(writingHref ? window.KolTiginRouter.writingPublicPath(this.currentLang(), writingHref.kind, writingHref.id) : link.url);
           const attrs = isGuide
             ? `data-guide="${this.escapeHtml(link.guide)}"`
             : (isInternal ? '' : 'target="_blank" rel="noopener noreferrer"');
@@ -612,6 +614,7 @@ class ProjectsParser {
       if (window.KolTiginI18n && window.KolTiginI18n.ready) {
         await window.KolTiginI18n.ready;
       }
+      if (window.KolTiginUrlMap?.load) await window.KolTiginUrlMap.load().catch(() => {});
       await this.loadCategoryConfig();
       this.applyLabels();
 
@@ -628,10 +631,14 @@ class ProjectsParser {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  window.projectsParser = new ProjectsParser();
-  window.projectsParser.loadProjects();
-});
+function initializeProjects(force = false) {
+  if (!document.querySelector('[data-page="projects"].active')) return;
+  if (!window.projectsParser) window.projectsParser = new ProjectsParser();
+  if (force || !window.projectsParser.container?.querySelector('.project-card')) {
+    return window.projectsParser.loadProjects();
+  }
+}
+document.addEventListener('DOMContentLoaded', () => initializeProjects());
 
 if (window.KolTiginI18n) {
   window.KolTiginI18n.onChange(() => {

@@ -71,6 +71,7 @@ function activatePage(pageName, options = {}) {
 
   setTimeout(() => {
     if (pageName === "about" && typeof initializeAbout === "function") initializeAbout();
+    if (pageName === "projects" && typeof initializeProjects === "function") initializeProjects();
     if (pageName === "videos" && typeof initializeVideos === "function") initializeVideos();
     if (pageName === "resume" && typeof initializeResume === "function") initializeResume();
     if (pageName === "contact" && typeof initializeContact === "function") initializeContact();
@@ -123,5 +124,15 @@ window.addEventListener("popstate", () => {
   activateFromLocation();
 });
 
-applyLegacyHashRedirect();
-activateFromLocation();
+// A detail route needs its own generated HTML, not just a history change on the shell.
+if (router && (router.isWritingDetailHash(window.location.hash) || router.isGuideHash(window.location.hash))) {
+  const ready = window.KolTiginUrlMap?.load ? window.KolTiginUrlMap.load() : Promise.resolve();
+  ready.catch(() => {}).then(() => {
+    const target = router.legacyTarget(window.location.hash);
+    if (target) window.location.replace(target);
+    else activateFromLocation();
+  });
+} else {
+  applyLegacyHashRedirect();
+  activateFromLocation();
+}

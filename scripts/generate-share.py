@@ -1809,6 +1809,43 @@ def patch_guide_spa_page(
     return html_out
 
 
+def static_section_content(root: Path, route_id: str) -> str:
+    """Render existing public source content for a direct request without JavaScript."""
+    if route_id in {"about", "resume"}:
+        path = root / "content" / route_id / "en.md"
+        if not path.is_file():
+            return ""
+        _, body = parse_front_matter(path.read_text(encoding="utf-8"))
+        # The page's title is already in the shell. Icons are presentation metadata.
+        body = re.sub(r"^# .+\n?", "", body, count=1, flags=re.MULTILINE)
+        body = re.sub(r"^icon:.*\n?", "", body, flags=re.MULTILINE)
+        return markdown_to_html(body)
+    if route_id == "projects":
+        groups = load_json(root / "projects" / "projects.json", {}) or {}
+        items = []
+        for projects in groups.values():
+            if not isinstance(projects, list):
+                continue
+            for project in projects:
+                if not isinstance(project, dict) or not project.get("name"):
+                    continue
+                summary = project.get("summary") or ""
+                if isinstance(summary, dict):
+                    summary = summary.get("en") or ""
+                items.append(f'<li><h3>{html.escape(str(project["name"]))}</h3><p>{html.escape(str(summary))}</p></li>')
+        return '<ul>' + ''.join(items) + '</ul>' if items else ""
+    if route_id == "videos":
+        items = []
+        for path in sorted((root / "content" / "videos").glob("*.md")):
+            meta, _ = parse_front_matter(path.read_text(encoding="utf-8"))
+            title = meta.get("title_en") or meta.get("title")
+            url = str(meta.get("youtubeUrl") or "")
+            if title and re.match(r"^https://(?:www\.)?(?:youtube\.com|youtu\.be)/", url):
+                items.append(f'<li><a href="{html.escape(url, quote=True)}">{html.escape(str(title))}</a></li>')
+        return '<ul>' + ''.join(items) + '</ul>' if items else ""
+    return ""
+
+
 def write_section_pages(
     root: Path, *, writings: list[dict], guides: list[dict], mode: str
 ) -> list[str]:
@@ -1830,8 +1867,7 @@ def write_section_pages(
             canonical=canonical,
             image=section_image_url(base, image),
         )
-        if spec["id"] in {"guides", "writings"}:
-            html_out = activate_section_html(html_out, spec["id"])
+        html_out = activate_section_html(html_out, spec["id"])
         if spec["id"] == "guides":
             cards = static_guide_cards(root, guides, mode, lang="en")
             html_out, count = re.subn(
@@ -1860,6 +1896,19 @@ def write_section_pages(
                     f'<main><ul class="blog-posts-list">\n{cards}\n</ul></main>\n</body>',
                     1,
                 )
+        fallback = static_section_content(root, spec["id"])
+        if fallback:
+            # Same source content as the interactive view; the parser replaces this fallback.
+            if spec["id"] == "projects":
+                selector = '<div class="project-groups">'
+                html_out = html_out.replace(selector + '</div>', selector + fallback + '</div>', 1)
+            elif spec["id"] == "videos":
+                # The video parser owns the list, so its first render replaces these links.
+                html_out = html_out.replace('<ul class="videos-posts-list"></ul>', '<ul class="videos-posts-list">' + fallback.removeprefix('<ul>').removesuffix('</ul>') + '</ul>', 1)
+            else:
+                page = spec["id"]
+                pattern = rf'(<article class="[^"]+ active" data-page="{page}">[\s\S]*?</header>)'
+                html_out = re.sub(pattern, lambda match: match.group(1) + '<section class="seo-static-content blog-post-content">' + fallback + '</section>', html_out, count=1)
         dest = root / spec["dir"] / "index.html"
         write_text(dest, html_out)
         written.append(str(dest.relative_to(root)))

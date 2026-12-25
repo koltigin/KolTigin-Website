@@ -131,6 +131,10 @@ function applySeo() {
   const site = window.KolTiginI18n.site;
   const lang = window.KolTiginI18n.language;
   if (!site) return;
+  const router = window.KolTiginRouter;
+  const map = window.KolTiginUrlMap;
+  const detail = router && (router.parseWritingPath(window.location.pathname) || router.parseGuidePath(window.location.pathname));
+  if (detail && map && !map.isReady()) return;
 
   const seo = routeSeo(site, lang);
   const image = seo.image;
@@ -260,7 +264,7 @@ function bindLangSwitch() {
 }
 
 if (window.KolTiginUrlMap && typeof window.KolTiginUrlMap.load === 'function') {
-  window.KolTiginUrlMap.load().catch(() => {});
+  window.KolTiginUrlMap.load().then(() => applySeo()).catch(() => {});
 }
 
 function refreshChrome() {

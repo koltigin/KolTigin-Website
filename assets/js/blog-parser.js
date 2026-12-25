@@ -99,6 +99,8 @@ class BlogParser {
     this.bindUi();
     this.wrapActivatePage();
     this.bindHash();
+    if (window.KolTiginUrlMap?.load) await window.KolTiginUrlMap.load().catch(() => {});
+    if (!this.section.classList.contains('active')) return;
     await this.loadItems();
     if (this.publicWritingPath()) {
       this.filterNav?.setAttribute('hidden', '');
@@ -122,7 +124,9 @@ class BlogParser {
         history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
       }
       original(pageName, options);
-      if (pageName === 'blog' && !this.publicWritingPath()) this.renderList();
+      if (pageName === 'blog' && !this.publicWritingPath()) {
+        this.loadItems().then(() => this.renderList());
+      }
     };
     wrapped._writingsWrapped = true;
     window.activatePage = wrapped;
@@ -138,10 +142,14 @@ class BlogParser {
     return window.KolTiginRouter ? window.KolTiginRouter.parseWritingPath(window.location.pathname) : null;
   }
 
-  openFromHash() {
+  async openFromHash() {
+    if (window.KolTiginUrlMap?.load) await window.KolTiginUrlMap.load().catch(() => {});
     const match = window.location.hash.match(/^#\/yazilar\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([^/]+)$/i);
     if (!match) return;
-    const dest = `/writings/${this.contentLang()}/${match[1]}/${decodeURIComponent(match[2])}/`;
+    const kind = match[1];
+    const key = decodeURIComponent(match[2]);
+    const router = window.KolTiginRouter;
+    const dest = router ? router.writingPublicPath(this.contentLang(), kind, key) : `/writings/${this.contentLang()}/${kind}/${key}/`;
     window.location.replace(dest);
   }
 
@@ -666,7 +674,9 @@ class BlogParser {
     const href = isExternal
       ? this.escapeHtml(item.externalUrl)
       : (window.KolTiginRouter && typeof window.KolTiginRouter.writingPublicPath === 'function'
-        ? window.KolTiginRouter.writingPublicPath(loc, item.kind, stableId)
+        ? (window.KolTiginRouter.getPublicUrlMode() === 'LOCALIZED' && item.publicSlug
+          ? window.KolTiginRouter.writingLocalizedPublicPath(loc, item.kind, item.publicSlug)
+          : window.KolTiginRouter.writingPublicPath(loc, item.kind, stableId))
         : `/writings/${loc}/${encodeURIComponent(item.kind)}/${encodeURIComponent(stableId)}/`);
     const extra = isExternal
       ? ' target="_blank" rel="noopener noreferrer"'
@@ -829,6 +839,7 @@ if (window.KolTiginI18n) {
       if (current !== next) window.location.replace(dest);
       return;
     }
+    if (!window.blogParser.section.classList.contains('active')) return;
     const openId = window.blogParser.currentItem && window.blogParser.currentItem.id;
     await window.blogParser.loadItems();
     if (openId) window.blogParser.showItem(openId);

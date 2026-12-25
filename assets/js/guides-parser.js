@@ -24,7 +24,6 @@ class GuidesParser {
     this.bindUi();
     this.bindIndex();
     this.bindLocation();
-    this.renderIndex();
   }
 
   siteGuideLang() {
@@ -402,6 +401,7 @@ class GuidesParser {
   }
 
   async renderIndex() {
+    if (window.KolTiginUrlMap?.load) await window.KolTiginUrlMap.load().catch(() => {});
     const list = document.querySelector('[data-guides-index]');
     if (!list) return;
     const lang = this.siteGuideLang();
